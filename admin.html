@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>學生會後台｜聖誕拍貼機管理系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-16">
+
+<script>
+  // ====== 請貼上與 index.html 相同的 Google Apps Script 網址 ======
+  const API_URL = "https://script.google.com/macros/s/AKfycbzFKbVYlG_nSj3jzePhCaWHuG8xRtVxmI37o9V9fK-YA5AxI6lS_iuqqe5ngL8Wsm7zHg/exec";
+</script>
+
+<!-- 登入畫面 -->
+<div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-lg p-6 max-w-sm w-full border border-slate-200">
+    <h1 class="text-xl font-black text-slate-900 text-center">🎄 學生會拍貼機後台</h1>
+    <p class="text-xs text-slate-500 text-center mt-1">請輸入管理員密碼（預設 123456）</p>
+    <form onsubmit="doLogin(event)" class="mt-5 space-y-3">
+      <input id="adminPwdInput" type="password" required placeholder="輸入後台密碼"
+        class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-red-600 focus:outline-none" />
+      <button id="loginSubmitBtn" type="submit"
+        class="w-full py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-sm">
+        登入後台
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- 主後台介面 -->
+<div id="mainApp" class="hidden">
+  <header class="bg-slate-900 text-white sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+      <div class="font-bold text-sm md:text-base">🎄 聖誕拍貼機管理後台</div>
+      <div class="flex items-center gap-2">
+        <button onclick="refreshAdmin()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold">🔄 刷新</button>
+        <button onclick="logout()" class="px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-xs font-bold">登出</button>
+      </div>
+    </div>
+    <!-- 分頁導覽 -->
+    <div class="max-w-5xl mx-auto px-4 flex gap-1 border-t border-slate-800">
+      <button onclick="switchTab('checkin')" id="tab-checkin" class="px-4 py-2.5 text-xs md:text-sm font-bold border-b-2 border-amber-400 text-amber-300">
+        ✅ 4 碼報到核銷
+      </button>
+      <button onclick="switchTab('slots')" id="tab-slots" class="px-4 py-2.5 text-xs md:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white">
+        ➕ 場次管理與加開
+      </button>
+      <button onclick="switchTab('settings')" id="tab-settings" class="px-4 py-2.5 text-xs md:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white">
+        ⚙️ 開放時間與設定
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 mt-6">
+    <!-- 統計列 -->
+    <div class="grid grid-cols-3 gap-3 mb-6">
+      <div class="bg-white p-4 rounded-xl border border-slate-200">
+        <div class="text-xs text-slate-500">總預約組數</div>
+        <div id="statTotal" class="text-2xl font-black text-slate-900 mt-1">0</div>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200">
+        <div class="text-xs text-slate-500">現場已報到</div>
+        <div id="statChecked" class="text-2xl font-black text-emerald-600 mt-1">0</div>
+      </div>
+      <div class="bg-white p-4 rounded-xl border border-slate-200">
+        <div class="text-xs text-slate-500">全體剩餘名額</div>
+        <div id="statRemain" class="text-2xl font-black text-red-600 mt-1">0</div>
+      </div>
+    </div>
+
+    <!-- 分頁 1：4 碼報到核銷 -->
+    <section id="panel-checkin" class="space-y-4">
+      <div class="bg-white p-4 rounded-xl border border-slate-200 flex flex-col md:flex-row gap-3">
+        <input id="searchCode" type="text" oninput="renderBookings()"
+          placeholder="🔍 輸入 4 碼序號（如 KQ48）、姓名、班級或帳號快速查詢..."
+          class="flex-1 px-4 py-2.5 border-2 border-red-300 rounded-xl text-sm font-bold uppercase focus:ring-2 focus:ring-red-600 focus:outline-none" />
+        <select id="filterDay" onchange="renderBookings()" class="px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white font-medium">
+          <option value="">全部日期</option>
+        </select>
+      </div>
+      <div id="bookingList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- 分頁 2：場次管理與動態加開 -->
+    <section id="panel-slots" class="hidden space-y-6">
+      <div class="bg-white p-5 rounded-xl border border-slate-200">
+        <h2 class="font-extrabold text-slate-900 mb-3">➕ 動態加開新場次</h2>
+        <form onsubmit="addNewSlot(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <input id="new_day" type="text" required placeholder="日期（例：12/23（三））"
+            class="px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+          <input id="new_time" type="text" required placeholder="時段（例：13:55～14:05）"
+            class="px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+          <input id="new_max" type="number" min="1" max="50" value="3" required placeholder="上限組數"
+            class="px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+          <button type="submit" class="py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-sm">
+            立即加開並上架
+          </button>
+        </form>
+        <p class="text-xs text-slate-500 mt-2">💡 日期格式若與既有日期相同（例如 <code>12/23（三）</code>），會直接出現在該天選單內；填新日期則會自動多出一天按鈕。</p>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div class="p-4 border-b border-slate-100 font-extrabold text-slate-900">📅 所有場次狀態</div>
+        <div id="slotAdminList" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- 分頁 3：系統設定 -->
+    <section id="panel-settings" class="hidden">
+      <div class="bg-white p-5 rounded-xl border border-slate-200 max-w-lg space-y-4">
+        <h2 class="font-extrabold text-slate-900">⚙️ 系統設定</h2>
+        <form onsubmit="saveSettings(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">開放搶票時間（格式：YYYY-MM-DD HH:mm:ss）</label>
+            <input id="cfg_open_time" type="text" required
+              class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono" />
+            <p class="text-xs text-slate-500 mt-1">
+              正式時間為 <code>2026-12-19 20:00:00</code>；測試時可暫時改成今天較早的時間，測完再改回來即可。
+            </p>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">更改後台密碼（不改請留空）</label>
+            <input id="cfg_new_pwd" type="text" placeholder="輸入新密碼"
+              class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+          </div>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm">
+            儲存設定
+          </button>
+        </form>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  let adminPwd = sessionStorage.getItem('santa_admin_pwd') || '';
+  let adminData = { slots: [], bookings: [], settings: {} };
+
+  window.addEventListener('DOMContentLoaded', () => {
+    if (adminPwd) loadAdminData();
+  });
+
+  async function doLogin(e) {
+    e.preventDefault();
+    adminPwd = document.getElementById('adminPwdInput').value.trim();
+    document.getElementById('loginSubmitBtn').textContent = '驗證中...';
+    const ok = await loadAdminData();
+    document.getElementById('loginSubmitBtn').textContent = '登入後台';
+    if (!ok) alert('密碼錯誤或連線失敗！');
+  }
+
+  function logout() {
+    sessionStorage.removeItem('santa_admin_pwd');
+    location.reload();
+  }
+
+  async function refreshAdmin() {
+    await loadAdminData();
+  }
+
+  async function loadAdminData() {
+    try {
+      const res = await fetch(`${API_URL}?action=adminData&password=${encodeURIComponent(adminPwd)}&t=${Date.now()}`);
+      const data = await res.json();
+      if (!data.ok) return false;
+
+      sessionStorage.setItem('santa_admin_pwd', adminPwd);
+      adminData = data;
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('mainApp').classList.remove('hidden');
+
+      renderStats();
+      renderDayFilter();
+      renderBookings();
+      renderSlotsAdmin();
+      document.getElementById('cfg_open_time').value = data.settings.open_time || '';
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function renderStats() {
+    const total = adminData.bookings.length;
+    const checked = adminData.bookings.filter(b => b.checkin_status === '已報到').length;
+    const remain = adminData.slots
+      .filter(s => s.status === '開放')
+      .reduce((acc, s) => acc + Math.max(0, s.max_groups - s.booked), 0);
+    document.getElementById('statTotal').textContent = total;
+    document.getElementById('statChecked').textContent = checked;
+    document.getElementById('statRemain').textContent = remain;
+  }
+
+  function renderDayFilter() {
+    const sel = document.getElementById('filterDay');
+    const current = sel.value;
+    const days = [...new Set(adminData.slots.map(s => s.day_label))];
+    sel.innerHTML = '<option value="">全部日期</option>' +
+      days.map(d => `<option value="${d}">${d}</option>`).join('');
+    sel.value = current;
+  }
+
+  function renderBookings() {
+    const kw = (document.getElementById('searchCode').value || '').trim().toLowerCase();
+    const day = document.getElementById('filterDay').value;
+    const list = adminData.bookings.filter(b => {
+      if (day && b.day_label !== day) return false;
+      if (!kw) return true;
+      return (
+        b.verify_code.toLowerCase().includes(kw) ||
+        b.name.toLowerCase().includes(kw) ||
+        b.class_name.toLowerCase().includes(kw) ||
+        b.email.toLowerCase().includes(kw)
+      );
+    });
+
+    const box = document.getElementById('bookingList');
+    if (!list.length) {
+      box.innerHTML = '<div class="bg-white p-8 rounded-xl text-center text-slate-400 text-sm">目前沒有符合條件的預約紀錄</div>';
+      return;
+    }
+
+    box.innerHTML = list.map(b => {
+      const checked = b.checkin_status === '已報到';
+      return `
+        <div class="bg-white p-4 rounded-xl border ${checked ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200'} flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="flex items-center gap-4">
+            <div class="px-3.5 py-2 rounded-xl font-mono text-xl font-black tracking-wider ${
+              checked ? 'bg-emerald-600 text-white' : 'bg-red-100 text-red-800'
+            }">${b.verify_code}</div>
+            <div>
+              <div class="font-extrabold text-slate-900">
+                ${b.class_name} ${b.seat_no} 號 ${b.name}
+                <span class="ml-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs">${b.people} 人</span>
+              </div>
+              <div class="text-xs text-slate-600 mt-0.5">📅 ${b.day_label} ${b.time_range}｜✉️ ${b.email}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="toggleCheckin('${b.verify_code}')"
+              class="px-4 py-2 rounded-xl text-xs font-bold ${
+                checked ? 'bg-emerald-600 text-white' : 'bg-slate-900 hover:bg-emerald-600 text-white'
+              }">
+              ${checked ? '✅ 已報到（點此取消）' : '點此確認報到'}
+            </button>
+            <button onclick="deleteBooking('${b.verify_code}', '${b.name}')"
+              class="px-3 py-2 rounded-xl text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700">
+              刪除
+            </button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function renderSlotsAdmin() {
+    const box = document.getElementById('slotAdminList');
+    box.innerHTML = adminData.slots.map(s => {
+      const isOpen = s.status === '開放';
+      return `
+        <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <span class="font-bold text-slate-900">${s.day_label} ${s.time_range}</span>
+            <span class="ml-2 text-xs px-2 py-0.5 rounded-full font-bold ${
+              isOpen ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+            }">${s.status}</span>
+            <div class="text-xs text-slate-500 mt-1">目前已約 <strong>${s.booked}</strong> / 上限 <strong>${s.max_groups}</strong> 組</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="changeMax('${s.slot_id}', ${s.max_groups + 1})" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">+1 組</button>
+            <button onclick="changeMax('${s.slot_id}', ${Math.max(1, s.max_groups - 1)})" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">-1 組</button>
+            <button onclick="toggleSlotStatus('${s.slot_id}', '${isOpen ? '關閉' : '開放'}')"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold ${isOpen ? 'bg-amber-100 text-amber-800' : 'bg-emerald-600 text-white'}">
+              ${isOpen ? '暫時關閉' : '重新開放'}
+            </button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  async function postAdmin(payload) {
+    payload.password = adminPwd;
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    return await res.json();
+  }
+
+  async function toggleCheckin(code) {
+    const r = await postAdmin({ action: 'toggleCheckin', verify_code: code });
+    if (r.ok) await loadAdminData();
+    else alert(r.msg);
+  }
+
+  async function deleteBooking(code, name) {
+    if (!confirm(`確定刪除 ${name}（序號 ${code}）的預約並釋出名額嗎？`)) return;
+    const r = await postAdmin({ action: 'deleteBooking', verify_code: code });
+    if (r.ok) await loadAdminData();
+    else alert(r.msg);
+  }
+
+  async function addNewSlot(e) {
+    e.preventDefault();
+    const r = await postAdmin({
+      action: 'addSlot',
+      day_label: document.getElementById('new_day').value.trim(),
+      time_range: document.getElementById('new_time').value.trim(),
+      max_groups: Number(document.getElementById('new_max').value)
+    });
+    if (r.ok) {
+      document.getElementById('new_time').value = '';
+      await loadAdminData();
+      alert('已成功加開新場次！');
+    } else alert(r.msg);
+  }
+
+  async function changeMax(slotId, newMax) {
+    const r = await postAdmin({ action: 'updateSlot', slot_id: slotId, max_groups: newMax });
+    if (r.ok) await loadAdminData();
+  }
+
+  async function toggleSlotStatus(slotId, nextStatus) {
+    const r = await postAdmin({ action: 'updateSlot', slot_id: slotId, status: nextStatus });
+    if (r.ok) await loadAdminData();
+  }
+
+  async function saveSettings(e) {
+    e.preventDefault();
+    const newPwd = document.getElementById('cfg_new_pwd').value.trim();
+    const r = await postAdmin({
+      action: 'updateSettings',
+      open_time: document.getElementById('cfg_open_time').value.trim(),
+      new_password: newPwd
+    });
+    if (r.ok) {
+      if (newPwd) {
+        adminPwd = newPwd;
+        sessionStorage.setItem('santa_admin_pwd', newPwd);
+        document.getElementById('cfg_new_pwd').value = '';
+      }
+      alert('設定已儲存！');
+      await loadAdminData();
+    } else alert(r.msg);
+  }
+
+  function switchTab(tab) {
+    ['checkin', 'slots', 'settings'].forEach(t => {
+      document.getElementById('panel-' + t).classList.toggle('hidden', t !== tab);
+      const btn = document.getElementById('tab-' + t);
+      btn.className = t === tab
+        ? 'px-4 py-2.5 text-xs md:text-sm font-bold border-b-2 border-amber-400 text-amber-300'
+        : 'px-4 py-2.5 text-xs md:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white';
+    });
+  }
+</script>
+</body>
+</html>
