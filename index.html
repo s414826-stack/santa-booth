@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>斗六家商學生會｜聖誕拍貼機線上預約</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
+    .snow-bg { background: radial-gradient(circle at top, #7f1d1d 0%, #450a0a 100%); }
+  </style>
+</head>
+<body class="bg-stone-50 text-stone-800 min-h-screen pb-16">
+
+<script>
+  // ====== 請在此貼上你的 Google Apps Script 網頁應用程式網址 ======
+  const API_URL = "https://script.google.com/macros/s/AKfycbzFKbVYlG_nSj3jzePhCaWHuG8xRtVxmI37o9V9fK-YA5AxI6lS_iuqqe5ngL8Wsm7zHg/exec";
+
+  const CLASSES = [
+    "一甲","一乙","一丙","一丁","一戊","一己","一庚","一辛","一忠",
+    "二甲","二乙","二丙","二丁","二戊","二己","二庚","二辛","二忠",
+    "三甲","三乙","三丙","三丁","三戊","三己","三庚","三辛","三忠"
+  ];
+</script>
+
+<!-- 頂部導覽列 -->
+<header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-stone-200">
+  <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <span class="text-2xl">🎄</span>
+      <div class="truncate">
+        <div class="font-bold text-stone-900 leading-tight text-sm md:text-base truncate">斗六家商學生會</div>
+        <div class="text-xs text-red-700 font-medium">聖誕拍貼機線上預約</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <button onclick="openOrderModal()"
+        class="px-3 py-2 rounded-full text-xs md:text-sm font-bold bg-stone-100 text-stone-700 hover:bg-stone-200 transition">
+        📋 查詢預約
+      </button>
+      <button id="loginBtn" onclick="openLoginModal()"
+        class="px-3.5 py-2 rounded-full text-xs md:text-sm font-bold bg-red-700 text-white hover:bg-red-800 shadow-sm transition flex items-center gap-1.5">
+        <span>👤</span><span id="loginBtnText">事前登入</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- 主視覺與價格 -->
+<section class="snow-bg text-white py-8 px-4 text-center">
+  <div class="max-w-3xl mx-auto">
+    <span class="inline-block px-3 py-1 rounded-full bg-white/15 text-amber-200 text-xs font-semibold mb-3">
+      ✨ 12/19（六）晚上 20:00 準時開搶
+    </span>
+    <h1 class="text-2xl md:text-4xl font-extrabold tracking-tight">聖誕節限定拍貼機</h1>
+    <p class="text-red-100 text-sm md:text-base mt-2">
+      每場次限定 3 組｜每組最多 5 人｜限用學校帳號（@tlhc.ylc.edu.tw）每人限約一次
+    </p>
+    <div class="mt-5 inline-flex flex-wrap justify-center gap-3">
+      <div class="bg-white/15 backdrop-blur border border-white/20 rounded-xl px-5 py-2.5">
+        <div class="text-xs text-red-200">單張方案</div>
+        <div class="text-xl font-black text-amber-300">一張 120 元</div>
+      </div>
+      <div class="bg-amber-400 text-red-950 rounded-xl px-5 py-2.5 shadow-lg">
+        <div class="text-xs font-bold">超值雙張方案</div>
+        <div class="text-xl font-black">兩張 200 元</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main class="max-w-4xl mx-auto px-4 mt-7 space-y-6">
+
+  <!-- 區塊一：選擇日期與搶票場次 -->
+  <section id="bookingSection" class="bg-white rounded-2xl shadow-sm border border-stone-200 p-5 md:p-6">
+    <div class="flex items-center justify-between flex-wrap gap-2 mb-4">
+      <div>
+        <h2 class="text-xl font-extrabold text-stone-900">🎟️ 選擇預約日期與場次</h2>
+        <p class="text-xs text-stone-500 mt-0.5">點選日期查看該日開放時段與剩餘組數</p>
+      </div>
+      <button onclick="loadInitData(true)" class="text-xs px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 font-medium">
+        🔄 重新整理名額
+      </button>
+    </div>
+
+    <div id="countdownBanner" class="hidden mb-5 rounded-xl bg-red-50 border border-red-200 p-4 text-center">
+      <div class="text-xs font-bold text-red-700">⏳ 尚未開放預約，距離開搶還剩</div>
+      <div id="countdownText" class="text-2xl md:text-3xl font-black text-red-800 mt-1 tracking-wider font-mono">--:--:--</div>
+      <div class="text-xs text-stone-600 mt-2">💡 趁現在先點右上角「事前登入」填好資料，20:00 一到就能秒搶！</div>
+    </div>
+
+    <div id="loadingSlots" class="py-10 text-center text-stone-500 text-sm">正在連線取得最新場次與伺服器時間...</div>
+
+    <div id="dayView" class="hidden">
+      <div id="dayButtonsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
+    </div>
+
+    <div id="slotView" class="hidden">
+      <div class="flex items-center justify-between mb-4 pb-3 border-b border-stone-100">
+        <button onclick="backToDays()" class="text-sm font-bold text-red-700 hover:text-red-900 flex items-center gap-1">
+          ← 返回選擇日期
+        </button>
+        <div id="selectedDayTitle" class="font-extrabold text-stone-900"></div>
+      </div>
+      <div id="slotButtonsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </div>
+  </section>
+
+  <!-- 區塊二：活動說明與現場須知 -->
+  <section class="bg-white rounded-2xl shadow-sm border border-stone-200 p-5 md:p-6">
+    <h2 class="text-base font-extrabold text-stone-900 mb-3">📌 預約規則與現場須知</h2>
+    <ul class="text-sm text-stone-600 space-y-2 list-disc pl-5 leading-relaxed">
+      <li><strong>相框模板與收費：</strong>聖誕限定模板皆於<strong>拍攝當天現場挑選</strong>；價格為<strong>一張 120 元、兩張 200 元</strong>，於現場繳費。</li>
+      <li><strong>帳號限制：</strong>僅限斗六家商學校信箱（<code>@tlhc.ylc.edu.tw</code>），<strong>同帳號限預約一次</strong>；若需更換時段，請先點右上角「查詢預約」或透過確認信連結取消原場次。</li>
+      <li><strong>現場報到：</strong>預約成功後系統將寄出 Gmail 確認信並提供 <strong>4 碼報到序號</strong>，活動當天請準時抵達並向工作人員報出序號核對入場。</li>
+    </ul>
+  </section>
+
+</main>
+
+<!-- 彈窗 1：首次進站提醒 -->
+<div id="welcomeModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
+    <div class="text-4xl mb-2">⚡</div>
+    <h3 class="text-lg font-extrabold text-stone-900">搶票小撇步：先登入更順手！</h3>
+    <p class="text-sm text-stone-600 mt-2 leading-relaxed">
+      活動將於 <strong>12/19（六）晚上 20:00</strong> 準時開放。<br>
+      建議先點選右上角<strong>「事前登入」</strong>填寫學校帳號、班級、座號與姓名，開搶時資料將自動帶入，大幅縮短填單時間！
+    </p>
+    <div class="mt-5 flex flex-col gap-2">
+      <button onclick="closeModal('welcomeModal'); openLoginModal();"
+        class="w-full py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-sm">
+        立即前往事前登入
+      </button>
+      <button onclick="closeModal('welcomeModal')"
+        class="w-full py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 font-medium text-sm">
+        先查看開放時段
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- 彈窗 2：事前登入表單 -->
+<div id="loginModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-extrabold text-stone-900">👤 事前登入（自動帶入資料）</h3>
+      <button onclick="closeModal('loginModal')" class="text-stone-400 hover:text-stone-700 text-xl">&times;</button>
+    </div>
+    <form onsubmit="saveProfile(event)" class="space-y-3.5">
+      <div>
+        <label class="block text-xs font-bold text-stone-700 mb-1">學校帳號（限 @tlhc.ylc.edu.tw）</label>
+        <input id="p_email" type="email" required placeholder="例如：s414826@tlhc.ylc.edu.tw"
+          class="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm focus:ring-2 focus:ring-red-600 focus:outline-none" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">班級</label>
+          <select id="p_class" required class="class-select w-full px-3 py-2 border border-stone-300 rounded-xl text-sm bg-white"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">座號</label>
+          <input id="p_seat" type="number" min="1" max="60" required placeholder="例如：12"
+            class="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-stone-700 mb-1">姓名</label>
+        <input id="p_name" type="text" required placeholder="請輸入真實姓名"
+          class="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm" />
+      </div>
+      <div class="pt-2 flex gap-2">
+        <button type="submit" class="flex-1 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold text-sm">
+          儲存資料（準備搶票）
+        </button>
+        <button type="button" onclick="clearProfile()" class="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 text-xs font-bold">
+          清除
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 彈窗 3：填寫預約資料 -->
+<div id="bookModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
+  <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl my-auto">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="text-lg font-extrabold text-stone-900">🎟️ 確認搶位資料</h3>
+      <button onclick="closeModal('bookModal')" class="text-stone-400 hover:text-stone-700 text-xl">&times;</button>
+    </div>
+    <div id="bookSlotInfo" class="mb-3 p-3 rounded-xl bg-red-50 border border-red-100 text-sm font-bold text-red-900"></div>
+    <div id="bookLoginHint" class="mb-3 text-xs rounded-lg p-2.5"></div>
+
+    <form id="bookForm" onsubmit="submitBooking(event)" class="space-y-3">
+      <input type="hidden" id="b_slot_id" />
+      <div>
+        <label class="block text-xs font-bold text-stone-700 mb-1">學校帳號（限 @tlhc.ylc.edu.tw，同帳號限約一次）</label>
+        <input id="b_email" type="email" required placeholder="sxxxxxx@tlhc.ylc.edu.tw"
+          class="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">班級</label>
+          <select id="b_class" required class="class-select w-full px-3 py-2 border border-stone-300 rounded-xl text-sm bg-white"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">座號</label>
+          <input id="b_seat" type="number" min="1" max="60" required placeholder="座號"
+            class="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">姓名</label>
+          <input id="b_name" type="text" required placeholder="姓名"
+            class="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-red-700 mb-1">本組人數（最多 5 人）*</label>
+          <select id="b_people" required class="w-full px-3 py-2 border-2 border-red-400 rounded-xl text-sm bg-white font-bold">
+            <option value="">請選擇人數</option>
+            <option value="1">1 人</option>
+            <option value="2">2 人</option>
+            <option value="3">3 人</option>
+            <option value="4">4 人</option>
+            <option value="5">5 人</option>
+          </select>
+        </div>
+      </div>
+      <button id="submitBookBtn" type="submit"
+        class="w-full mt-2 py-3 rounded-xl bg-red-700 hover:bg-red-800 disabled:bg-stone-400 text-white font-extrabold text-base shadow transition">
+        確認送出搶位
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- 彈窗 4：預約成功憑證卡 -->
+<div id="successModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl max-w-sm w-full overflow-hidden shadow-2xl">
+    <div class="bg-emerald-700 text-white p-5 text-center">
+      <div class="text-3xl">🎉</div>
+      <h3 class="text-xl font-black mt-1">預約成功！</h3>
+      <p class="text-xs text-emerald-100 mt-1">確認信已寄至您的學校信箱，請同步截圖保存</p>
+    </div>
+    <div class="p-6 text-center">
+      <div class="bg-red-50 border-2 border-dashed border-red-500 rounded-xl p-4 mb-4">
+        <div class="text-xs font-bold text-red-700">現場核對 4 碼序號</div>
+        <div id="resCode" class="text-4xl font-black tracking-[0.2em] text-red-700 mt-1">----</div>
+      </div>
+      <div id="resDetail" class="text-sm text-stone-700 space-y-1 text-left bg-stone-50 p-3.5 rounded-xl"></div>
+      <p class="text-xs text-stone-500 mt-3">活動當天請向拍貼機工作人員報出以上 4 碼進行人員確認。</p>
+      <button onclick="closeModal('successModal'); backToDays(); loadInitData(true);"
+        class="w-full mt-4 py-2.5 rounded-xl bg-stone-900 text-white font-bold text-sm">
+        我知道了（已截圖）
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- 彈窗 5：我的預約查詢與自助取消 -->
+<div id="orderModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
+  <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl my-auto">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-extrabold text-stone-900">📋 我的預約查詢 ／ 取消</h3>
+      <button onclick="closeModal('orderModal')" class="text-stone-400 hover:text-stone-700 text-xl">&times;</button>
+    </div>
+
+    <form onsubmit="handleLookupSubmit(event)" class="space-y-3">
+      <div>
+        <label class="block text-xs font-bold text-stone-700 mb-1">學校帳號</label>
+        <input id="q_email" type="email" required placeholder="sxxxxxx@tlhc.ylc.edu.tw"
+          class="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-stone-700 mb-1">4 碼報到序號（請查看確認信）</label>
+        <input id="q_code" type="text" required maxlength="4" placeholder="例如：KQ48"
+          class="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm uppercase font-mono font-bold tracking-widest" />
+      </div>
+      <button id="lookupBtn" type="submit"
+        class="w-full py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold text-sm">
+        查詢我的預約
+      </button>
+    </form>
+
+    <div id="orderResultBox" class="hidden mt-5 pt-4 border-t border-stone-200"></div>
+  </div>
+</div>
+
+<!-- 彈窗 6：已額滿 / 系統提示 -->
+<div id="alertModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl max-w-xs w-full p-6 text-center shadow-2xl">
+    <div id="alertIcon" class="text-4xl mb-2">😢</div>
+    <h3 id="alertTitle" class="text-lg font-extrabold text-stone-900">提示</h3>
+    <p id="alertMsg" class="text-sm text-stone-600 mt-2"></p>
+    <button id="alertOkBtn" class="w-full mt-5 py-2.5 rounded-xl bg-red-700 text-white font-bold text-sm">確定</button>
+  </div>
+</div>
+
+<script>
+  let state = {
+    slots: [],
+    openTime: 0,
+    serverOffset: 0,
+    isOpen: false,
+    selectedDay: null,
+    timerId: null
+  };
+
+  window.addEventListener('DOMContentLoaded', () => {
+    populateClassSelects();
+    updateLoginUI();
+    loadInitData(false);
+
+    // 檢查是否從 Gmail「查詢／取消預約」按鈕點進來
+    const params = new URLSearchParams(window.location.search);
+    const urlEmail = params.get('email');
+    const urlCode = params.get('code');
+
+    if (urlEmail && urlCode) {
+      document.getElementById('q_email').value = urlEmail;
+      document.getElementById('q_code').value = urlCode.toUpperCase();
+      openModal('orderModal');
+      doLookupOrder(true);
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (!getProfile()) {
+      openModal('welcomeModal');
+    }
+  });
+
+  function populateClassSelects() {
+    document.querySelectorAll('.class-select').forEach(sel => {
+      sel.innerHTML = '<option value="">請選擇班級</option>' +
+        CLASSES.map(c => `<option value="${c}">${c}</option>`).join('');
+    });
+  }
+
+  // 事前登入管理
+  function getProfile() {
+    try { return JSON.parse(localStorage.getItem('tlhc_santa_profile')); } catch { return null; }
+  }
+  function updateLoginUI() {
+    const p = getProfile();
+    const btn = document.getElementById('loginBtn');
+    const txt = document.getElementById('loginBtnText');
+    if (p && p.email) {
+      txt.textContent = `${p.class_name} ${p.name}`;
+      btn.className = "px-3.5 py-2 rounded-full text-xs md:text-sm font-bold bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition flex items-center gap-1.5";
+    } else {
+      txt.textContent = "事前登入";
+      btn.className = "px-3.5 py-2 rounded-full text-xs md:text-sm font-bold bg-red-700 text-white hover:bg-red-800 shadow-sm transition flex items-center gap-1.5";
+    }
+  }
+  function openLoginModal() {
+    const p = getProfile();
+    if (p) {
+      document.getElementById('p_email').value = p.email || '';
+      document.getElementById('p_class').value = p.class_name || '';
+      document.getElementById('p_seat').value = p.seat_no || '';
+      document.getElementById('p_name').value = p.name || '';
+    }
+    openModal('loginModal');
+  }
+  function saveProfile(e) {
+    e.preventDefault();
+    const email = document.getElementById('p_email').value.trim().toLowerCase();
+    if (!email.endsWith('@tlhc.ylc.edu.tw')) {
+      showAlert('帳號格式不符', '請輸入斗六家商學校信箱（結尾須為 @tlhc.ylc.edu.tw）！', '⚠️');
+      return;
+    }
+    const profile = {
+      email,
+      class_name: document.getElementById('p_class').value,
+      seat_no: document.getElementById('p_seat').value.trim(),
+      name: document.getElementById('p_name').value.trim()
+    };
+    localStorage.setItem('tlhc_santa_profile', JSON.stringify(profile));
+    updateLoginUI();
+    closeModal('loginModal');
+    showAlert('事前登入完成！', '基本資料已記憶，開搶時點選場次將自動為您帶入。', '✅');
+  }
+  function clearProfile() {
+    localStorage.removeItem('tlhc_santa_profile');
+    document.getElementById('p_email').value = '';
+    document.getElementById('p_class').value = '';
+    document.getElementById('p_seat').value = '';
+    document.getElementById('p_name').value = '';
+    updateLoginUI();
+    closeModal('loginModal');
+  }
+
+  // ====== 訂單查詢與自助取消 ======
+  function openOrderModal() {
+    const p = getProfile();
+    if (p && p.email && !document.getElementById('q_email').value) {
+      document.getElementById('q_email').value = p.email;
+    }
+    document.getElementById('orderResultBox').classList.add('hidden');
+    openModal('orderModal');
+  }
+
+  function handleLookupSubmit(e) {
+    e.preventDefault();
+    doLookupOrder(true);
+  }
+
+  async function doLookupOrder(autoLogin) {
+    const email = document.getElementById('q_email').value.trim().toLowerCase();
+    const code = document.getElementById('q_code').value.trim().toUpperCase();
+    const btn = document.getElementById('lookupBtn');
+    const box = document.getElementById('orderResultBox');
+
+    btn.disabled = true;
+    btn.textContent = '查詢中...';
+    box.classList.remove('hidden');
+    box.innerHTML = '<div class="text-center text-sm text-stone-500 py-3">正在查詢您的預約資料...</div>';
+
+    try {
+      const res = await fetch(`${API_URL}?action=lookupOrder&email=${encodeURIComponent(email)}&verify_code=${encodeURIComponent(code)}&t=${Date.now()}`);
+      const data = await res.json();
+
+      if (!data.ok) {
+        box.innerHTML = `<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">${data.msg}</div>`;
+      } else {
+        const b = data.booking;
+        if (autoLogin) {
+          localStorage.setItem('tlhc_santa_profile', JSON.stringify({
+            email: b.email,
+            class_name: b.class_name,
+            seat_no: b.seat_no,
+            name: b.name
+          }));
+          updateLoginUI();
+        }
+
+        const isCheckedIn = b.checkin_status === '已報到';
+        box.innerHTML = `
+          <div class="rounded-xl border border-stone-200 bg-stone-50 p-4 space-y-2 text-sm">
+            <div class="flex items-center justify-between pb-2 border-b border-stone-200">
+              <span class="font-bold text-stone-500">報到序號</span>
+              <span class="text-xl font-black font-mono tracking-widest text-red-700">${b.verify_code}</span>
+            </div>
+            <div><strong>預約場次：</strong>${b.day_label} ${b.time_range}</div>
+            <div><strong>預約同學：</strong>${b.class_name} ${b.seat_no} 號 ${b.name}</div>
+            <div><strong>本組人數：</strong>${b.people} 人</div>
+            <div><strong>報到狀態：</strong>
+              <span class="px-2 py-0.5 rounded-full text-xs font-bold ${isCheckedIn ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                ${b.checkin_status}
+              </span>
+            </div>
+          </div>
+          ${isCheckedIn
+            ? `<div class="mt-3 text-xs text-center text-stone-500">此筆預約已完成現場報到，無法取消。</div>`
+            : `<button id="cancelOrderBtn" onclick="confirmCancelOrder('${b.email}', '${b.verify_code}')"
+                 class="w-full mt-3 py-2.5 rounded-xl bg-red-50 hover:bg-red-600 text-red-700 hover:text-white border border-red-200 font-bold text-sm transition">
+                 🗑️ 取消此筆預約並釋出名額
+               </button>`
+          }`;
+      }
+    } catch (err) {
+      box.innerHTML = `<div class="p-3 rounded-xl bg-red-50 text-red-700 text-sm">查詢失敗，請稍後再試。</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '查詢我的預約';
+    }
+  }
+
+  async function confirmCancelOrder(email, code) {
+    if (!confirm(`確定要取消序號「${code}」的預約嗎？\n取消後名額將立刻釋出，無法復原。`)) return;
+    const btn = document.getElementById('cancelOrderBtn');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '正在取消並釋出名額...';
+    }
+
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'cancelOrder', email: email, verify_code: code })
+      });
+      const data = await res.json();
+      closeModal('orderModal');
+      if (data.ok) {
+        document.getElementById('q_code').value = '';
+        showAlert('已取消預約', '您的預約已刪除並釋出名額，現在可以重新預約其他尚有空位的場次！', '✅', () => {
+          backToDays();
+          loadInitData(false);
+        });
+      } else {
+        showAlert('取消失敗', data.msg || '請稍後再試', '⚠️');
+      }
+    } catch (err) {
+      showAlert('連線失敗', '網路忙碌中，請稍後再試', '⚠️');
+    }
+  }
+
+  // ====== 場次與搶票邏輯 ======
+  async function loadInitData(keepView) {
+    try {
+      const res = await fetch(`${API_URL}?action=init&t=${Date.now()}`);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.msg || '載入失敗');
+
+      state.slots = data.slots || [];
+      state.openTime = data.openTime;
+      state.serverOffset = data.serverTime - Date.now();
+
+      document.getElementById('loadingSlots').classList.add('hidden');
+      startCountdownLoop();
+
+      if (keepView && state.selectedDay && state.isOpen) {
+        renderSlotsForDay(state.selectedDay);
+      } else {
+        renderDays();
+      }
+    } catch (err) {
+      document.getElementById('loadingSlots').textContent = '連線失敗，請稍後按右上角「重新整理名額」：' + err.message;
+    }
+  }
+
+  function getServerNow() {
+    return Date.now() + state.serverOffset;
+  }
+
+  function startCountdownLoop() {
+    if (state.timerId) clearInterval(state.timerId);
+    const tick = () => {
+      const diff = state.openTime - getServerNow();
+      const banner = document.getElementById('countdownBanner');
+      if (diff <= 0) {
+        const wasLocked = !state.isOpen;
+        state.isOpen = true;
+        banner.classList.add('hidden');
+        if (wasLocked) renderDays();
+        return;
+      }
+      state.isOpen = false;
+      banner.classList.remove('hidden');
+      const d = Math.floor(diff / 86400000);
+      const h = Math.floor((diff % 86400000) / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+      const pad = n => String(n).padStart(2, '0');
+      document.getElementById('countdownText').textContent =
+        (d > 0 ? `${d} 天 ` : '') + `${pad(h)} 時 ${pad(m)} 分 ${pad(s)} 秒`;
+      renderDays();
+    };
+    tick();
+    state.timerId = setInterval(tick, 1000);
+  }
+
+  function renderDays() {
+    if (state.selectedDay && state.isOpen) return;
+    document.getElementById('dayView').classList.remove('hidden');
+    document.getElementById('slotView').classList.add('hidden');
+
+    const dayMap = new Map();
+    state.slots.forEach(s => {
+      if (!dayMap.has(s.day_label)) dayMap.set(s.day_label, { totalRem: 0, count: 0 });
+      const info = dayMap.get(s.day_label);
+      info.totalRem += s.remaining;
+      info.count += 1;
+    });
+
+    const grid = document.getElementById('dayButtonsGrid');
+    grid.innerHTML = Array.from(dayMap.entries()).map(([day, info]) => {
+      if (!state.isOpen) {
+        return `
+          <button disabled class="p-5 rounded-2xl border-2 border-stone-200 bg-stone-100 text-stone-400 text-left cursor-not-allowed">
+            <div class="text-xs font-bold">🔒 尚未開放</div>
+            <div class="text-xl font-black mt-1">${day}</div>
+            <div class="text-xs mt-2">共 ${info.count} 個場次（等待倒數結束）</div>
+          </button>`;
+      }
+      const isAllFull = info.totalRem === 0;
+      return `
+        <button onclick="selectDay('${day}')"
+          class="p-5 rounded-2xl border-2 text-left transition shadow-sm ${
+            isAllFull
+              ? 'border-stone-200 bg-stone-50 text-stone-500 hover:bg-stone-100'
+              : 'border-red-200 bg-red-50/50 hover:bg-red-700 hover:text-white hover:border-red-700 group'
+          }">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold ${isAllFull ? 'text-stone-400' : 'text-red-700 group-hover:text-amber-200'}">
+              ${isAllFull ? '當日已全滿' : '點擊查看時段 →'}
+            </span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold ${
+              isAllFull ? 'bg-stone-200 text-stone-600' : 'bg-red-700 text-white group-hover:bg-white group-hover:text-red-800'
+            }">
+              剩餘 ${info.totalRem} 組
+            </span>
+          </div>
+          <div class="text-xl font-black mt-2">${day}</div>
+          <div class="text-xs opacity-80 mt-1">開放 ${info.count} 個拍攝場次</div>
+        </button>`;
+    }).join('');
+  }
+
+  function selectDay(day) {
+    if (!state.isOpen) return;
+    state.selectedDay = day;
+    renderSlotsForDay(day);
+  }
+
+  function backToDays() {
+    state.selectedDay = null;
+    renderDays();
+  }
+
+  function renderSlotsForDay(day) {
+    document.getElementById('dayView').classList.add('hidden');
+    document.getElementById('slotView').classList.remove('hidden');
+    document.getElementById('selectedDayTitle').textContent = `📅 ${day} 開放場次`;
+
+    const daySlots = state.slots.filter(s => s.day_label === day);
+    const grid = document.getElementById('slotButtonsGrid');
+    grid.innerHTML = daySlots.map(s => {
+      const full = s.remaining <= 0;
+      return `
+        <button onclick="clickSlot('${s.slot_id}')"
+          class="p-4 rounded-xl border-2 flex items-center justify-between transition ${
+            full
+              ? 'border-stone-200 bg-stone-100 text-stone-400'
+              : 'border-stone-200 bg-white hover:border-red-600 hover:bg-red-50/40 shadow-sm'
+          }">
+          <div class="text-left">
+            <div class="text-lg font-extrabold ${full ? 'text-stone-400' : 'text-stone-900'}">${s.time_range}</div>
+            <div class="text-xs ${full ? 'text-stone-400' : 'text-stone-500'}">上限 ${s.max_groups} 組（每組最多 5 人）</div>
+          </div>
+          <div class="px-3 py-1.5 rounded-lg text-xs font-black ${
+            full ? 'bg-stone-300 text-stone-600' : 'bg-emerald-100 text-emerald-800'
+          }">
+            ${full ? '已額滿' : `剩餘 ${s.remaining} 組`}
+          </div>
+        </button>`;
+    }).join('');
+  }
+
+  function clickSlot(slotId) {
+    const slot = state.slots.find(s => s.slot_id === slotId);
+    if (!slot || slot.remaining <= 0) {
+      showAlert('已額滿', '此場次已額滿，謝謝！', '😢', () => {
+        backToDays();
+        loadInitData(false);
+      });
+      return;
+    }
+
+    document.getElementById('b_slot_id').value = slot.slot_id;
+    document.getElementById('bookSlotInfo').textContent = `📍 預約場次：${slot.day_label} ${slot.time_range}（剩餘 ${slot.remaining} 組）`;
+    document.getElementById('b_people').value = '';
+
+    const p = getProfile();
+    const hint = document.getElementById('bookLoginHint');
+    if (p && p.email) {
+      document.getElementById('b_email').value = p.email;
+      document.getElementById('b_class').value = p.class_name;
+      document.getElementById('b_seat').value = p.seat_no;
+      document.getElementById('b_name').value = p.name;
+      hint.className = "mb-3 text-xs rounded-lg p-2.5 bg-emerald-50 text-emerald-800 font-medium";
+      hint.textContent = "✅ 已自動帶入事前登入資料，請選擇「本組人數」即可送出！";
+    } else {
+      document.getElementById('b_email').value = '';
+      document.getElementById('b_class').value = '';
+      document.getElementById('b_seat').value = '';
+      document.getElementById('b_name').value = '';
+      hint.className = "mb-3 text-xs rounded-lg p-2.5 bg-amber-50 text-amber-800";
+      hint.textContent = "💡 尚未事前登入，請於下方填寫資料（建議平時先點右上角登入更省時）。";
+    }
+    openModal('bookModal');
+  }
+
+  async function submitBooking(e) {
+    e.preventDefault();
+    const email = document.getElementById('b_email').value.trim().toLowerCase();
+    if (!email.endsWith('@tlhc.ylc.edu.tw')) {
+      showAlert('帳號格式錯誤', '僅限使用學校帳號（@tlhc.ylc.edu.tw）預約！', '⚠️');
+      return;
+    }
+
+    const payload = {
+      action: 'book',
+      slot_id: document.getElementById('b_slot_id').value,
+      email: email,
+      class_name: document.getElementById('b_class').value,
+      seat_no: document.getElementById('b_seat').value.trim(),
+      name: document.getElementById('b_name').value.trim(),
+      people: Number(document.getElementById('b_people').value)
+    };
+
+    const btn = document.getElementById('submitBookBtn');
+    btn.disabled = true;
+    btn.textContent = '排隊搶位中，請勿重整...';
+
+    await new Promise(r => setTimeout(r, 100 + Math.random() * 350));
+
+    let resData = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        resData = await res.json();
+        if (resData.code === 'BUSY' && attempt < 3) {
+          btn.textContent = `人數較多，自動排隊重試中 (${attempt}/3)...`;
+          await new Promise(r => setTimeout(r, 1200));
+          continue;
+        }
+        break;
+      } catch (err) {
+        if (attempt < 3) {
+          btn.textContent = `連線忙碌，自動重試中 (${attempt}/3)...`;
+          await new Promise(r => setTimeout(r, 1200));
+        } else {
+          resData = { ok: false, msg: '網路忙碌，請稍後再試一次' };
+        }
+      }
+    }
+
+    btn.disabled = false;
+    btn.textContent = '確認送出搶位';
+    closeModal('bookModal');
+
+    if (resData && resData.ok) {
+      const b = resData.booking;
+      document.getElementById('resCode').textContent = b.verify_code;
+      document.getElementById('resDetail').innerHTML = `
+        <div><strong>日期時段：</strong>${b.day_label} ${b.time_range}</div>
+        <div><strong>預約同學：</strong>${b.class_name} ${b.seat_no} 號 ${b.name}</div>
+        <div><strong>本組人數：</strong>${b.people} 人</div>
+        <div><strong>通知信箱：</strong>${b.email}</div>
+      `;
+      openModal('successModal');
+    } else if (resData && resData.code === 'FULL') {
+      showAlert('此場次已額滿', resData.msg || '此場次已額滿，謝謝！', '😢', () => {
+        backToDays();
+        loadInitData(false);
+      });
+    } else {
+      showAlert('無法完成預約', (resData && resData.msg) || '發生未知錯誤', '⚠️', () => {
+        loadInitData(true);
+      });
+    }
+  }
+
+  function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+  function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+  function showAlert(title, msg, icon = '📢', onOk = null) {
+    document.getElementById('alertIcon').textContent = icon;
+    document.getElementById('alertTitle').textContent = title;
+    document.getElementById('alertMsg').textContent = msg;
+    const btn = document.getElementById('alertOkBtn');
+    btn.onclick = () => {
+      closeModal('alertModal');
+      if (onOk) onOk();
+    };
+    openModal('alertModal');
+  }
+</script>
+</body>
+</html>
