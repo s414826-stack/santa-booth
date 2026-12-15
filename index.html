@@ -239,18 +239,20 @@
     <div class="bg-emerald-700 text-white p-5 text-center">
       <div class="text-3xl">🎉</div>
       <h3 class="text-xl font-black mt-1">預約成功！</h3>
-      <p class="text-xs text-emerald-100 mt-1">確認信已寄至您的學校信箱，請同步截圖保存</p>
+      <p class="text-xs text-emerald-100 mt-1">您的名額已成功保留</p>
     </div>
     <div class="p-6 text-center">
-      <div class="bg-red-50 border-2 border-dashed border-red-500 rounded-xl p-4 mb-4">
-        <div class="text-xs font-bold text-red-700">現場核對 4 碼序號</div>
-        <div id="resCode" class="text-4xl font-black tracking-[0.2em] text-red-700 mt-1">----</div>
+      <div class="bg-amber-50 border-2 border-dashed border-amber-500 rounded-xl p-4 mb-4">
+        <div class="text-sm font-extrabold text-amber-900">📧 4 碼報到序號已寄出</div>
+        <div class="text-xs text-amber-800 mt-1.5 leading-relaxed">
+          為確保為本人預約，系統已將 <strong>4 碼核對序號</strong>寄至您的學校信箱，請前往 Gmail 收信確認（若未看到請檢查垃圾郵件）。
+        </div>
       </div>
       <div id="resDetail" class="text-sm text-stone-700 space-y-1 text-left bg-stone-50 p-3.5 rounded-xl"></div>
-      <p class="text-xs text-stone-500 mt-3">活動當天請向拍貼機工作人員報出以上 4 碼進行人員確認。</p>
+      <p class="text-xs text-stone-500 mt-3">活動當天請向工作人員報出信件內的 4 碼序號進行核對。</p>
       <button onclick="closeModal('successModal'); backToDays(); loadInitData(true);"
         class="w-full mt-4 py-2.5 rounded-xl bg-stone-900 text-white font-bold text-sm">
-        我知道了（已截圖）
+        我知道了，前往收信
       </button>
     </div>
   </div>
@@ -724,7 +726,7 @@
 
     if (resData && resData.ok) {
       const b = resData.booking;
-      document.getElementById('resCode').textContent = b.verify_code;
+     
       document.getElementById('resDetail').innerHTML = `
         <div><strong>日期時段：</strong>${b.day_label} ${b.time_range}</div>
         <div><strong>預約同學：</strong>${b.class_name} ${b.seat_no} 號 ${b.name}</div>
