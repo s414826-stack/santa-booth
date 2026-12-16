@@ -57,10 +57,33 @@
   </header>
 
   <main class="max-w-5xl mx-auto px-4 mt-6">
+    <!-- 系統即時負載壓力儀表板（截圖回報用） -->
+    <div id="stressCard" class="bg-white p-4 md:p-5 rounded-2xl border-2 border-emerald-200 mb-4 shadow-sm">
+      <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold text-slate-900 text-sm md:text-base">⚡ 搶位系統即時壓力</span>
+          <span id="stressBadge" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-800">🟢 系統順暢</span>
+        </div>
+        <span id="stressPercent" class="text-3xl font-black text-emerald-600 font-mono">0%</span>
+      </div>
+      <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
+        <div id="stressBar" class="h-full bg-emerald-500 transition-all duration-500" style="width: 3%"></div>
+      </div>
+      <div class="flex items-center justify-between flex-wrap gap-1 text-xs text-slate-500 mt-2">
+        <span id="stressDetail">近 15 秒搶位：0 組（上限 25 組/15秒）｜平均排隊：0.0 秒｜超時重試：0 次</span>
+        <span id="lastRefreshTime">更新時間：--:--:--</span>
+      </div>
+    </div>
+
     <!-- 統計列 -->
-    <div class="grid grid-cols-3 gap-3 mb-6">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+      <div class="bg-white p-4 rounded-xl border border-amber-200 bg-amber-50/40">
+        <div class="text-xs font-bold text-amber-800">👀 目前頁面閒置待機</div>
+        <div id="statIdle" class="text-2xl font-black text-amber-600 mt-1">0</div>
+        <div id="statOnlineTotal" class="text-[11px] text-slate-500 mt-0.5">已登入在線總計 0 人</div>
+      </div>
       <div class="bg-white p-4 rounded-xl border border-slate-200">
-        <div class="text-xs text-slate-500">總預約組數</div>
+        <div class="text-xs text-slate-500">已搶成功組數</div>
         <div id="statTotal" class="text-2xl font-black text-slate-900 mt-1">0</div>
       </div>
       <div class="bg-white p-4 rounded-xl border border-slate-200">
@@ -191,9 +214,46 @@
     const remain = adminData.slots
       .filter(s => s.status === '開放')
       .reduce((acc, s) => acc + Math.max(0, s.max_groups - s.booked), 0);
+
+    const on = adminData.onlineStats || { totalOnline: 0, idleWaiting: 0 };
+    document.getElementById('statIdle').textContent = on.idleWaiting;
+    document.getElementById('statOnlineTotal').textContent = `已登入在線總計 ${on.totalOnline} 人`;
     document.getElementById('statTotal').textContent = total;
     document.getElementById('statChecked').textContent = checked;
     document.getElementById('statRemain').textContent = remain;
+
+    const st = adminData.stress || { req15s: 0, avgWaitSec: 0, busyCount: 0, loadPercent: 0 };
+    const pct = st.loadPercent;
+    document.getElementById('stressPercent').textContent = pct + '%';
+    document.getElementById('stressBar').style.width = Math.max(3, pct) + '%';
+    document.getElementById('stressDetail').textContent =
+      `近 15 秒搶位：${st.req15s} 組（消化極限 25 組）｜平均排隊：${st.avgWaitSec} 秒｜超時重試：${st.busyCount} 次`;
+    document.getElementById('lastRefreshTime').textContent = '更新時間：' + new Date().toTimeString().slice(0, 8);
+
+    const card = document.getElementById('stressCard');
+    const badge = document.getElementById('stressBadge');
+    const pctText = document.getElementById('stressPercent');
+    const bar = document.getElementById('stressBar');
+
+    if (pct >= 80) {
+      card.className = 'bg-white p-4 md:p-5 rounded-2xl border-2 border-red-400 mb-4 shadow-sm';
+      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-black bg-red-100 text-red-800';
+      badge.textContent = '🔴 瀕臨極限／滿載排隊中';
+      pctText.className = 'text-3xl font-black text-red-600 font-mono';
+      bar.className = 'h-full bg-red-600 transition-all duration-500';
+    } else if (pct >= 45) {
+      card.className = 'bg-white p-4 md:p-5 rounded-2xl border-2 border-amber-300 mb-4 shadow-sm';
+      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-800';
+      badge.textContent = '🟡 排隊處理中';
+      pctText.className = 'text-3xl font-black text-amber-600 font-mono';
+      bar.className = 'h-full bg-amber-500 transition-all duration-500';
+    } else {
+      card.className = 'bg-white p-4 md:p-5 rounded-2xl border-2 border-emerald-200 mb-4 shadow-sm';
+      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-800';
+      badge.textContent = '🟢 系統順暢';
+      pctText.className = 'text-3xl font-black text-emerald-600 font-mono';
+      bar.className = 'h-full bg-emerald-500 transition-all duration-500';
+    }
   }
 
   function renderDayFilter() {
