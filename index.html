@@ -49,21 +49,27 @@
 <!-- 主視覺與價格 -->
 <section class="snow-bg text-white py-8 px-4 text-center">
   <div class="max-w-3xl mx-auto">
-   
     <h1 class="text-2xl md:text-4xl font-extrabold tracking-tight">聖誕節限定拍貼機</h1>
     <p class="text-red-100 text-sm md:text-base mt-2">
       每場次限定 3 組｜每組最多 5 人｜限用學校帳號（@tlhc.ylc.edu.tw）每人限約一次
     </p>
-    <div class="mt-5 inline-flex flex-wrap justify-center gap-3">
-      <div class="bg-white/15 backdrop-blur border border-white/20 rounded-xl px-5 py-2.5">
-        <div class="text-xs text-red-200">單張方案</div>
-        <div class="text-xl font-black text-amber-300">一張 120 元</div>
+    <div class="mt-5 grid grid-cols-3 gap-2.5 max-w-md mx-auto">
+      <div class="bg-white/15 backdrop-blur border border-white/20 rounded-xl px-3 py-2.5">
+        <div class="text-xs text-red-200">印出 1 張</div>
+        <div class="text-lg md:text-xl font-black text-amber-300 mt-0.5">120 元</div>
       </div>
-      <div class="bg-amber-400 text-red-950 rounded-xl px-5 py-2.5 shadow-lg">
-        <div class="text-xs font-bold">超值雙張方案</div>
-        <div class="text-xl font-black">兩張 200 元</div>
+      <div class="bg-amber-400 text-red-950 rounded-xl px-3 py-2.5 shadow-lg relative">
+        <span class="block text-[10px] font-extrabold tracking-wider uppercase opacity-80">超值雙張</span>
+        <div class="text-lg md:text-xl font-black">200 元</div>
+      </div>
+      <div class="bg-white/15 backdrop-blur border border-white/20 rounded-xl px-3 py-2.5">
+        <div class="text-xs text-red-200">印出 3 張</div>
+        <div class="text-lg md:text-xl font-black text-amber-300 mt-0.5">300 元</div>
       </div>
     </div>
+    <p class="text-xs text-amber-200/90 mt-3 font-medium">
+      ※ 每組單次入場最多印出 3 張（依最終實際印出總張數計費）
+    </p>
   </div>
 </section>
 
@@ -104,16 +110,37 @@
     </div>
   </section>
 
-  <!-- 區塊二：活動說明與現場須知 -->
-  <section class="bg-white rounded-2xl shadow-sm border border-stone-200 p-5 md:p-6">
-    <h2 class="text-base font-extrabold text-stone-900 mb-3">📌 預約規則與現場須知</h2>
-    <ul class="text-sm text-stone-600 space-y-2 list-disc pl-5 leading-relaxed">
-      <li><strong>相框模板與收費：</strong>聖誕限定模板皆於<strong>拍攝當天現場挑選</strong>；價格為<strong>一張 120 元、兩張 200 元</strong>，於現場繳費。</li>
-      <li><strong>帳號限制：</strong>僅限斗六家商學校信箱（<code>@tlhc.ylc.edu.tw</code>），<strong>同帳號限預約一次</strong>；若需更換時段，請先點右上角「查詢預約」或透過確認信連結取消原場次。</li>
-      <li><strong>現場報到：</strong>預約成功後系統將寄出 Gmail 確認信並提供 <strong>4 碼報到序號</strong>，活動當天請準時抵達並向工作人員報出序號核對入場。</li>
-    </ul>
-  </section>
+ <!-- 區塊二：拍貼收費規則與現場須知 -->
+  <section class="bg-white rounded-2xl shadow-sm border border-stone-200 p-5 md:p-6 space-y-5">
+    <!-- 收費與張數規則 -->
+    <div>
+      <h2 class="text-base font-extrabold text-stone-900 mb-3 flex items-center gap-1.5">
+        <span>💳</span><span>拍貼收費與張數規則</span>
+      </h2>
+      <div class="rounded-xl bg-red-50/70 border border-red-100 p-4 space-y-2.5">
+        <div class="flex flex-wrap items-center gap-2 text-sm font-black text-red-900">
+          <span class="px-2.5 py-1 rounded-lg bg-white border border-red-200">一張 120 元</span>
+          <span class="px-2.5 py-1 rounded-lg bg-amber-300 text-red-950">兩張 200 元</span>
+          <span class="px-2.5 py-1 rounded-lg bg-white border border-red-200">三張 300 元</span>
+        </div>
+        <ul class="text-sm text-stone-700 space-y-1.5 list-disc pl-5 leading-relaxed">
+          <li><strong>計費方式：</strong>依最終<strong>實際印出總張數</strong>計算（無論是重拍不同款，或同款照片複印加印，皆合併計算張數）。</li>
+          <li><strong>張數上限：</strong>每組單次入場<strong>最多印出 3 張</strong>，相框款式挑選與繳費皆於現場辦理。</li>
+        </ul>
+      </div>
+    </div>
 
+    <!-- 預約與現場報到須知 -->
+    <div class="pt-4 border-t border-stone-100">
+      <h2 class="text-base font-extrabold text-stone-900 mb-3 flex items-center gap-1.5">
+        <span>📌</span><span>預約規則與現場報到須知</span>
+      </h2>
+      <ul class="text-sm text-stone-600 space-y-2 list-disc pl-5 leading-relaxed">
+        <li><strong>帳號限制：</strong>僅限斗六家商學校信箱（<code>@tlhc.ylc.edu.tw</code>），<strong>同帳號限預約一次</strong>；若需更換時段，請先點右上角「查詢預約」或透過確認信連結取消原場次。</li>
+        <li><strong>現場報到：</strong>預約成功後系統將寄出 Gmail 確認信並提供 <strong>4 碼報到序號</strong>，活動當天請準時抵達並向工作人員報出序號核對入場。</li>
+      </ul>
+    </div>
+  </section>
 </main>
 
 <!-- 彈窗 1：首次進站提醒 -->
