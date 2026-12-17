@@ -404,6 +404,7 @@
     localStorage.setItem('tlhc_santa_profile', JSON.stringify(profile));
     updateLoginUI();
     closeModal('loginModal');
+    if (window.sendPresencePing) window.sendPresencePing();
     showAlert('事前登入完成！', '基本資料已記憶，開搶時點選場次將自動為您帶入。', '✅');
   }
   function clearProfile() {
@@ -416,6 +417,31 @@
     closeModal('loginModal');
   }
 
+  // ====== 背景靜默回報在線待機狀態（僅供後台統計） ======
+  window.sendPresencePing = function() {
+    try {
+      const p = getProfile();
+      if (!p || !p.email) return;
+      if (state.openTime > 0) {
+        const diff = state.openTime - getServerNow();
+        if (diff <= 30000 && diff >= -120000) return; // 開搶前 30 秒～後 2 分鐘自動靜音
+      }
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'ping', email: p.email })
+      }).catch(() => {});
+    } catch (e) {}
+  };
+  if (!window._pingStarted) {
+    window._pingStarted = true;
+    setInterval(() => {
+      if (!document.hidden && state.openTime > 0) window.sendPresencePing();
+    }, 45000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && state.openTime > 0) window.sendPresencePing();
+    });
+  }
   // ====== 訂單查詢與自助取消 ======
   function openOrderModal() {
     const p = getProfile();
@@ -535,7 +561,7 @@
 
       document.getElementById('loadingSlots').classList.add('hidden');
       startCountdownLoop();
-
+if (window.sendPresencePing) window.sendPresencePing();
       if (keepView && state.selectedDay && state.isOpen) {
         renderSlotsForDay(state.selectedDay);
       } else {
