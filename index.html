@@ -141,7 +141,7 @@
       </h2>
       <ul class="text-sm text-stone-600 space-y-2 list-disc pl-5 leading-relaxed">
         <li><strong>帳號限制：</strong>僅限斗六家商學校信箱（<code>@tlhc.ylc.edu.tw</code>），<strong>同帳號限預約一次</strong>；若需更換時段，請先點右上角「查詢預約」或透過確認信連結取消原場次。</li>
-        <li><strong>現場報到：</strong>預約成功後系統將寄出 Gmail 確認信並提供 <strong>4 碼報到序號</strong>，活動當天請準時抵達並向工作人員報出序號核對入場。</li>
+<li><strong>現場報到：</strong>預約成功後畫面將直接顯示 <strong>4 碼報到序號</strong>，請立刻記下、抄好或截圖保存；活動當天準時抵達並直接報出這 4 碼即可（忘記也可點上方「查 4 碼」找回）。</li>
       </ul>
     </div>
   </section>
@@ -273,17 +273,16 @@
       <p class="text-xs text-emerald-100 mt-1">您的名額已成功保留</p>
     </div>
     <div class="p-6 text-center">
-      <div class="bg-amber-50 border-2 border-dashed border-amber-500 rounded-xl p-4 mb-4">
-        <div class="text-sm font-extrabold text-amber-900">📧 4 碼報到序號已寄出</div>
-        <div class="text-xs text-amber-800 mt-1.5 leading-relaxed">
-          為確保為本人預約，系統已將 <strong>4 碼核對序號</strong>寄至您的學校信箱，請前往 Gmail 收信確認（若未看到請檢查垃圾郵件）。
-        </div>
+      <div class="bg-red-50 border-2 border-dashed border-red-500 rounded-xl p-4 mb-4">
+        <div class="text-xs font-bold text-red-800">您的現場報到 4 碼序號</div>
+        <div id="resCode" class="text-4xl font-black font-mono tracking-widest text-red-700 mt-1">----</div>
+        <div class="text-xs font-bold text-red-900 mt-2">📝 請立刻抄下來、記好或截圖！<br>不用帶手機，到現場直接報這 4 碼就好</div>
       </div>
       <div id="resDetail" class="text-sm text-stone-700 space-y-1 text-left bg-stone-50 p-3.5 rounded-xl"></div>
-      <p class="text-xs text-stone-500 mt-3">活動當天請向工作人員報出信件內的 4 碼序號進行核對。</p>
+      <p class="text-xs text-stone-500 mt-3">忘記序號也沒關係，隨時可點上方「查 4 碼」找回。</p>
       <button onclick="closeModal('successModal'); backToDays(); loadInitData(true);"
         class="w-full mt-4 py-2.5 rounded-xl bg-stone-900 text-white font-bold text-sm">
-        我知道了，前往收信
+        我記好了，返回首頁
       </button>
     </div>
   </div>
@@ -893,7 +892,7 @@ if (window.sendPresencePing) window.sendPresencePing();
 
     if (resData && resData.ok) {
       const b = resData.booking;
-     
+     document.getElementById('resCode').textContent = b.verify_code || '----';
       document.getElementById('resDetail').innerHTML = `
         <div><strong>日期時段：</strong>${b.day_label} ${b.time_range}</div>
         <div><strong>預約同學：</strong>${b.class_name} ${b.seat_no} 號 ${b.name}</div>
