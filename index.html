@@ -33,13 +33,17 @@
         <div class="text-xs text-red-700 font-medium">聖誕拍貼機線上預約</div>
       </div>
     </div>
-    <div class="flex items-center gap-2 shrink-0">
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button onclick="openFindCodeModal()"
+        class="px-2.5 sm:px-3 py-2 rounded-full text-xs md:text-sm font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 border border-amber-300 transition whitespace-nowrap">
+        🔑 <span class="sm:hidden">查 4 碼</span><span class="hidden sm:inline">搜尋你的 4 碼驗證碼</span>
+      </button>
       <button onclick="openOrderModal()"
-        class="px-3 py-2 rounded-full text-xs md:text-sm font-bold bg-stone-100 text-stone-700 hover:bg-stone-200 transition">
-        📋 查詢預約
+        class="px-2.5 sm:px-3 py-2 rounded-full text-xs md:text-sm font-bold bg-stone-100 text-stone-700 hover:bg-stone-200 transition whitespace-nowrap">
+        <span class="hidden sm:inline">📋 </span>查詢預約
       </button>
       <button id="loginBtn" onclick="openLoginModal()"
-        class="px-3.5 py-2 rounded-full text-xs md:text-sm font-bold bg-red-700 text-white hover:bg-red-800 shadow-sm transition flex items-center gap-1.5">
+        class="px-2.5 sm:px-3.5 py-2 rounded-full text-xs md:text-sm font-bold bg-red-700 text-white hover:bg-red-800 shadow-sm transition flex items-center gap-1 whitespace-nowrap">
         <span>👤</span><span id="loginBtnText">事前登入</span>
       </button>
     </div>
@@ -314,7 +318,47 @@
   </div>
 </div>
 
-<!-- 彈窗 6：已額滿 / 系統提示 -->
+<!-- 彈窗 5.5：搜尋 4 碼驗證碼 -->
+<div id="findCodeModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
+  <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl my-auto">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="text-lg font-extrabold text-stone-900">🔑 搜尋我的 4 碼驗證碼</h3>
+      <button onclick="closeModal('findCodeModal')" class="text-stone-400 hover:text-stone-700 text-xl">&times;</button>
+    </div>
+    <p class="text-xs text-stone-500 mb-4 leading-relaxed">
+      因學校信箱異常無法正常收信，請輸入<strong>預約時填寫的完整資料</strong>查詢您的 4 碼報到序號（查到後請<strong>立刻截圖保存</strong>）。
+    </p>
+    <form onsubmit="handleFindCodeSubmit(event)" class="space-y-3">
+      <div>
+        <label class="block text-xs font-bold text-stone-700 mb-1">學校帳號（@tlhc.ylc.edu.tw）</label>
+        <input id="f_email" type="email" required placeholder="sxxxxxx@tlhc.ylc.edu.tw"
+          class="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">班級</label>
+          <select id="f_class" required class="class-select w-full px-3 py-2 border border-stone-300 rounded-xl text-sm bg-white"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-1">座號</label>
+          <input id="f_seat" type="number" min="1" max="60" required placeholder="例如：12"
+            class="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-stone-700 mb-1">姓名</label>
+        <input id="f_name" type="text" required placeholder="請輸入預約時的姓名"
+          class="w-full px-3 py-2 border border-stone-300 rounded-xl text-sm" />
+      </div>
+      <button id="findCodeBtn" type="submit"
+        class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-extrabold text-sm">
+        立即查詢並顯示 4 碼序號
+      </button>
+    </form>
+    <div id="findCodeResultBox" class="hidden mt-5 pt-4 border-t border-stone-200"></div>
+  </div>
+</div>
+  <!-- 彈窗 6：已額滿 / 系統提示 -->
 <div id="alertModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
   <div class="bg-white rounded-2xl max-w-xs w-full p-6 text-center shadow-2xl">
     <div id="alertIcon" class="text-4xl mb-2">😢</div>
@@ -441,6 +485,76 @@
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && state.openTime > 0) window.sendPresencePing();
     });
+  }
+  // ====== 主動查詢 4 碼報到序號（學校信箱異常備案） ======
+  function openFindCodeModal() {
+    const p = getProfile();
+    if (p) {
+      if (p.email && !document.getElementById('f_email').value) document.getElementById('f_email').value = p.email;
+      if (p.class_name && !document.getElementById('f_class').value) document.getElementById('f_class').value = p.class_name;
+      if (p.seat_no && !document.getElementById('f_seat').value) document.getElementById('f_seat').value = p.seat_no;
+      if (p.name && !document.getElementById('f_name').value) document.getElementById('f_name').value = p.name;
+    }
+    document.getElementById('findCodeResultBox').classList.add('hidden');
+    openModal('findCodeModal');
+  }
+
+  async function handleFindCodeSubmit(e) {
+    e.preventDefault();
+    const email = document.getElementById('f_email').value.trim().toLowerCase();
+    const className = document.getElementById('f_class').value;
+    const seatNo = document.getElementById('f_seat').value.trim();
+    const name = document.getElementById('f_name').value.trim();
+    const btn = document.getElementById('findCodeBtn');
+    const box = document.getElementById('findCodeResultBox');
+
+    if (!email.endsWith('@tlhc.ylc.edu.tw')) {
+      showAlert('帳號格式不符', '請輸入斗六家商學校信箱（結尾須為 @tlhc.ylc.edu.tw）！', '⚠️');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = '查詢中...';
+    box.classList.remove('hidden');
+    box.innerHTML = '<div class="text-center text-sm text-stone-500 py-3">正在核對您的預約資料...</div>';
+
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'findCode',
+          email: email,
+          class_name: className,
+          seat_no: seatNo,
+          name: name
+        })
+      });
+      const data = await res.json();
+
+      if (!data.ok) {
+        box.innerHTML = `<div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">${data.msg}</div>`;
+      } else {
+        const b = data.booking;
+        box.innerHTML = `
+          <div class="rounded-xl border-2 border-dashed border-red-500 bg-red-50 p-4 text-center mb-3">
+            <div class="text-xs font-bold text-red-800">您的現場報到 4 碼序號</div>
+            <div class="text-4xl font-black font-mono tracking-widest text-red-700 mt-1">${b.verify_code}</div>
+            <div class="text-xs font-bold text-red-900 mt-2">📸 請立刻截圖保存！活動當天憑截圖與學生證報到</div>
+          </div>
+          <div class="rounded-xl border border-stone-200 bg-stone-50 p-3.5 space-y-1.5 text-sm">
+            <div><strong>預約場次：</strong>${b.day_label} ${b.time_range}</div>
+            <div><strong>預約同學：</strong>${b.class_name} ${b.seat_no} 號 ${b.name}</div>
+            <div><strong>本組人數：</strong>${b.people} 人</div>
+            <div><strong>報到狀態：</strong>${b.checkin_status}</div>
+          </div>`;
+      }
+    } catch (err) {
+      box.innerHTML = `<div class="p-3 rounded-xl bg-red-50 text-red-700 text-sm">連線失敗，請稍後再試一次。</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '立即查詢並顯示 4 碼序號';
+    }
   }
   // ====== 訂單查詢與自助取消 ======
   function openOrderModal() {
