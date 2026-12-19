@@ -326,7 +326,7 @@
       <button onclick="closeModal('findCodeModal')" class="text-stone-400 hover:text-stone-700 text-xl">&times;</button>
     </div>
     <p class="text-xs text-stone-500 mb-4 leading-relaxed">
-      因學校信箱異常無法正常收信，請輸入<strong>預約時填寫的完整資料</strong>查詢您的 4 碼報到序號（查到後請<strong>立刻截圖保存</strong>）。
+      因學校信箱異常無法正常收信，請輸入<strong>預約時填寫的完整資料</strong>查詢您的 4 碼報到序號（查到後請<strong>記下來、抄下來或截圖</strong>，活動當天到現場報這 4 碼就好）。。
     </p>
     <form onsubmit="handleFindCodeSubmit(event)" class="space-y-3">
       <div>
@@ -540,7 +540,7 @@
           <div class="rounded-xl border-2 border-dashed border-red-500 bg-red-50 p-4 text-center mb-3">
             <div class="text-xs font-bold text-red-800">您的現場報到 4 碼序號</div>
             <div class="text-4xl font-black font-mono tracking-widest text-red-700 mt-1">${b.verify_code}</div>
-            <div class="text-xs font-bold text-red-900 mt-2">📸 請立刻截圖保存！活動當天憑截圖與學生證報到</div>
+            <div class="text-xs font-bold text-red-900 mt-2">📝 請截圖或抄下來保存，活動當天到現場直接報這 4 碼就好！</div>
           </div>
           <div class="rounded-xl border border-stone-200 bg-stone-50 p-3.5 space-y-1.5 text-sm">
             <div><strong>預約場次：</strong>${b.day_label} ${b.time_range}</div>
