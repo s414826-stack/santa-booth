@@ -14,7 +14,7 @@
 <body class="bg-slate-100 text-slate-800 min-h-screen pb-20">
 
 <script>
-  // ====== 請貼上與 index.html 相同的 Google Apps Script 網址 ======
+  // ====== 與 index.html 相同的 Google Apps Script 網址 ======
   const API_URL = "https://script.google.com/macros/s/AKfycbzFKbVYlG_nSj3jzePhCaWHuG8xRtVxmI37o9V9fK-YA5AxI6lS_iuqqe5ngL8Wsm7zHg/exec";
 </script>
 
@@ -22,7 +22,7 @@
 <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
   <div class="bg-white rounded-2xl shadow-lg p-6 max-w-sm w-full border border-slate-200">
     <h1 class="text-xl font-black text-slate-900 text-center">🎄 學生會拍貼機後台</h1>
-    <p class="text-xs text-slate-500 text-center mt-1">含場次 POS 收銀與三日營收報表</p>
+    <p class="text-xs text-slate-500 text-center mt-1">含場次 POS 收銀、學生會優惠與三日營收報表</p>
     <form onsubmit="doLogin(event)" class="mt-5 space-y-3">
       <input id="adminPwdInput" type="password" required placeholder="輸入後台密碼"
         class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-red-600 focus:outline-none" />
@@ -334,17 +334,30 @@
       <!-- 狀態提示（提醒提早報到 / 強制報到機制） -->
       <div id="pmCheckinNotice" class="text-xs rounded-xl px-3.5 py-2.5 font-bold"></div>
 
+      <!-- 學生會成員優惠開關（第 1 張免收款） -->
+      <label class="flex items-center justify-between gap-3 p-3 rounded-xl border-2 border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 cursor-pointer transition select-none">
+        <div class="flex items-center gap-2.5">
+          <input id="pmIsMember" type="checkbox" onchange="recalcPosModal()"
+            class="w-5 h-5 accent-indigo-600 rounded cursor-pointer shrink-0" />
+          <div>
+            <div class="text-xs md:text-sm font-black text-indigo-950">🎫 學生會成員優惠（第 1 張免收款）</div>
+            <div class="text-[11px] text-indigo-800">1 張 $0｜2 張 $120｜3 張 $200（最高印 3 張）</div>
+          </div>
+        </div>
+        <span id="pmMemberBadge" class="hidden px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[11px] font-black whitespace-nowrap">首張免費</span>
+      </label>
+
       <!-- 步驟 1：輸入拍貼底片列印張數 -->
       <div>
-        <div class="flex items-center justify-between mb-1.5">
-          <label class="text-xs font-extrabold text-slate-700">1. 底片列印張數（1張 $120｜2張 $200｜3張 $300）</label>
-          <span id="pmPhotoSubtotal" class="text-sm font-black text-red-700 font-mono">$0</span>
+        <div class="flex items-center justify-between mb-1.5 gap-2">
+          <label id="pmPrintsLabel" class="text-xs font-extrabold text-slate-700">1. 底片列印張數（1張 $120｜2張 $200｜3張 $300）</label>
+          <span id="pmPhotoSubtotal" class="text-sm font-black text-red-700 font-mono whitespace-nowrap">$0</span>
         </div>
         <div class="grid grid-cols-4 gap-2 mb-2">
-          <button type="button" onclick="setPosPrints(0)" id="pm-pbtn-0" class="py-2.5 rounded-xl border-2 text-xs md:text-sm font-black transition">0 張<div class="text-[11px] font-bold opacity-80">$0</div></button>
-          <button type="button" onclick="setPosPrints(1)" id="pm-pbtn-1" class="py-2.5 rounded-xl border-2 text-xs md:text-sm font-black transition">1 張<div class="text-[11px] font-bold opacity-80">$120</div></button>
-          <button type="button" onclick="setPosPrints(2)" id="pm-pbtn-2" class="py-2.5 rounded-xl border-2 text-xs md:text-sm font-black transition">2 張<div class="text-[11px] font-bold opacity-80">$200</div></button>
-          <button type="button" onclick="setPosPrints(3)" id="pm-pbtn-3" class="py-2.5 rounded-xl border-2 text-xs md:text-sm font-black transition">3 張<div class="text-[11px] font-bold opacity-80">$300</div></button>
+          <button type="button" onclick="setPosPrints(0)" id="pm-pbtn-0" class="py-2.5 rounded-xl border-2 text-xs md:text-sm font-black transition">0 張<div id="pm-pprice-0" class="text-[11px] font-bold opacity-80">$0</div></button>
+          <button type="button" onclick="setPosPrints(1)" id="pm-pbtn-1" class="py-2.5 rounded-xl border-2 text-xs md:text-sm font-black transition">1 張<div id="pm-pprice-1" class="text-[11px] font-bold opacity-80">$120</div></button>
+          <button type="button" onclick="setPosPrints(2)" id="pm-pbtn-2" class="py-2.5 rounded-xl border-2 text-xs md:text-sm font-black transition">2 張<div id="pm-pprice-2" class="text-[11px] font-bold opacity-80">$200</div></button>
+          <button type="button" onclick="setPosPrints(3)" id="pm-pbtn-3" class="py-2.5 rounded-xl border-2 text-xs md:text-sm font-black transition">3 張<div id="pm-pprice-3" class="text-[11px] font-bold opacity-80">$300</div></button>
         </div>
         <div class="flex items-center gap-2">
           <span class="text-xs text-slate-500 whitespace-nowrap">自訂張數：</span>
@@ -503,13 +516,17 @@
   }
 
   // 計價公式（與後端 Code.gs 完全一致）
-  function calcPhotoPrice(prints) {
+  // 一般：1張 $120 / 2張 $200 / 3張 $300
+  // 學生會成員：第 1 張免收款，第 2 張起比照一般計費（1張 $0 / 2張 $120 / 3張 $200）
+  function calcPhotoPrice(prints, isSaMember) {
     const n = Math.floor(Number(prints) || 0);
     if (n <= 0) return 0;
-    if (n === 1) return 120;
-    if (n === 2) return 200;
-    if (n === 3) return 300;
-    return 300 + (n - 3) * 100;
+    const billable = isSaMember ? Math.max(0, n - 1) : n;
+    if (billable <= 0) return 0;
+    if (billable === 1) return 120;
+    if (billable === 2) return 200;
+    if (billable === 3) return 300;
+    return 300 + (billable - 3) * 100;
   }
 
   function parseDayKey(dayLabel) {
@@ -583,7 +600,9 @@
         total_amount: Number(b.total_amount) || 0,
         received_amount: Number(b.received_amount) || 0,
         change_amount: Number(b.change_amount) || 0,
-        extra_note: String(b.extra_note || '')
+        extra_note: String(b.extra_note || ''),
+        is_sa_member: Boolean(b.is_sa_member),
+        discount_amount: Number(b.discount_amount) || 0
       }));
 
       sessionStorage.setItem('santa_admin_pwd', adminPwd);
@@ -716,11 +735,9 @@
     const kw = (document.getElementById('posSearch').value || '').trim().toLowerCase();
     const filterStatus = uiState.posStatus;
 
-    // 篩選當日（或全部）預約與純周邊收入
     const scopeBookings = (adminData.bookings || []).filter(b => uiState.posDay === 'ALL' || b.day_label === uiState.posDay);
     const scopeExtras = (adminData.extraSales || []).filter(e => uiState.posDay === 'ALL' || e.day_label === uiState.posDay);
 
-    // 當日收銀小結
     const paidB = scopeBookings.filter(b => b.pay_status === '已結帳');
     const photoRev = paidB.reduce((a, b) => a + b.photo_amount, 0);
     const bExtraRev = paidB.reduce((a, b) => a + b.extra_amount, 0);
@@ -746,7 +763,6 @@
       groupedMap.set(s.slot_id, { slot: s, bookings: [] });
     });
 
-    // 將預約塞進對應場次（並處理場次ID對不到的資料）
     const sortedScopeBookings = [...scopeBookings].sort((a, b) => {
       const d = parseDayKey(a.day_label) - parseDayKey(b.day_label);
       if (d !== 0) return d;
@@ -831,6 +847,7 @@
                       ${isPaid
                         ? `<span class="font-black text-emerald-700">已結帳 ${fmtMoney(b.total_amount)}</span>
                            <span>（拍貼 ${b.prints} 張 ${fmtMoney(b.photo_amount)}${b.extra_amount > 0 ? `＋加購 ${fmtMoney(b.extra_amount)}` : ''}）</span>
+                           ${b.is_sa_member ? `<span class="text-indigo-800 bg-indigo-100 px-1.5 py-0.5 rounded font-bold">🎫 學生會首張免費${b.discount_amount > 0 ? `（折 ${fmtMoney(b.discount_amount)}）` : ''}</span>` : ''}
                            ${b.extra_note ? `<span class="text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">${esc(b.extra_note)}</span>` : ''}
                            <span class="text-slate-400">實收 ${fmtMoney(b.received_amount)} / 找零 ${fmtMoney(b.change_amount)}</span>`
                         : `<span class="text-rose-700 font-bold">尚未結帳</span>${isChecked ? '<span class="text-amber-700 font-bold">（已提早報到，印好後請結帳）</span>' : ''}`
@@ -936,6 +953,7 @@
     document.getElementById('pmExtraAmount').value = extraAmt;
     document.getElementById('pmExtraNote').value = extraNote;
     document.getElementById('pmReceived').value = recv;
+    document.getElementById('pmIsMember').checked = b.pay_status === '已結帳' ? Boolean(b.is_sa_member) : false;
 
     const voidWrap = document.getElementById('pmVoidWrap');
     if (b.pay_status === '已結帳') {
@@ -978,8 +996,11 @@
   function getPosCurrentTotal() {
     const prints = Math.max(0, Math.floor(Number(document.getElementById('pmPrints').value) || 0));
     const extra = Math.max(0, Math.round(Number(document.getElementById('pmExtraAmount').value) || 0));
-    const photo = calcPhotoPrice(prints);
-    return { prints, extra, photo, total: photo + extra };
+    const isSaMember = Boolean(document.getElementById('pmIsMember').checked);
+    const origPhoto = calcPhotoPrice(prints, false);
+    const photo = calcPhotoPrice(prints, isSaMember);
+    const discount = origPhoto - photo;
+    return { prints, extra, isSaMember, origPhoto, photo, discount, total: photo + extra };
   }
 
   function setPosReceivedExact() {
@@ -994,20 +1015,32 @@
   }
 
   function recalcPosModal() {
-    const { prints, extra, photo, total } = getPosCurrentTotal();
+    const { prints, extra, isSaMember, photo, discount, total } = getPosCurrentTotal();
+
+    document.getElementById('pmPrintsLabel').textContent = isSaMember
+      ? '1. 底片列印張數（學生會：1張 $0｜2張 $120｜3張 $200）'
+      : '1. 底片列印張數（1張 $120｜2張 $200｜3張 $300）';
+
+    const mBadge = document.getElementById('pmMemberBadge');
+    mBadge.classList.toggle('hidden', !isSaMember);
+    mBadge.textContent = discount > 0 ? `已折抵 ${fmtMoney(discount)}` : '首張免費';
 
     [0, 1, 2, 3].forEach(n => {
       const btn = document.getElementById('pm-pbtn-' + n);
       btn.className = (prints === n)
         ? 'py-2.5 rounded-xl border-2 border-red-700 bg-red-700 text-white text-xs md:text-sm font-black shadow transition'
         : 'py-2.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs md:text-sm font-black transition';
+      document.getElementById('pm-pprice-' + n).textContent = fmtMoney(calcPhotoPrice(n, isSaMember));
     });
 
     document.getElementById('pmPrintsWarn').classList.toggle('hidden', prints <= 3);
-    document.getElementById('pmPhotoSubtotal').textContent = fmtMoney(photo);
+    document.getElementById('pmPhotoSubtotal').textContent = isSaMember && discount > 0
+      ? `${fmtMoney(photo)}（已折 ${fmtMoney(discount)}）`
+      : fmtMoney(photo);
     document.getElementById('pmExtraSubtotal').textContent = fmtMoney(extra);
     document.getElementById('pmTotalAmount').textContent = fmtMoney(total);
-    document.getElementById('pmBreakdown').textContent = `拍貼 ${prints} 張 ${fmtMoney(photo)} ＋ 加購 ${fmtMoney(extra)}`;
+    document.getElementById('pmBreakdown').textContent =
+      `拍貼 ${prints} 張 ${fmtMoney(photo)}${isSaMember ? '（學生會首張免費）' : ''} ＋ 加購 ${fmtMoney(extra)}`;
     document.getElementById('pmExactBtn').textContent = `剛好 (${fmtMoney(total)})`;
 
     const recvRaw = document.getElementById('pmReceived').value;
@@ -1044,7 +1077,7 @@
     const code = uiState.activePosCode;
     if (!code) return;
 
-    const { prints, extra, total } = getPosCurrentTotal();
+    const { prints, extra, isSaMember, total } = getPosCurrentTotal();
     const extraNote = document.getElementById('pmExtraNote').value.trim();
     const recvRaw = document.getElementById('pmReceived').value;
     if (recvRaw === '' || isNaN(Number(recvRaw))) {
@@ -1056,7 +1089,7 @@
       alert(`實收金額不足（應收 ${fmtMoney(total)}）！`);
       return;
     }
-    if (total === 0 && !confirm('這筆應收總金額為 $0（免費／0 張且無加購），確定要直接結帳並強制報到嗎？')) {
+    if (total === 0 && !confirm(`這筆應收總金額為 $0（${isSaMember && prints === 1 ? '學生會成員首張免費且無加購' : '免費／0 張且無加購'}），確定要直接結帳並強制報到嗎？`)) {
       return;
     }
 
@@ -1070,6 +1103,7 @@
       prints: prints,
       extra_amount: extra,
       extra_note: extraNote,
+      is_sa_member: isSaMember,
       received_amount: recv
     });
 
@@ -1080,11 +1114,10 @@
       closePosModal();
       await loadAdminData();
 
-      // 顯示顯眼的找零確認橫幅（防止關掉視窗忘記要找多少錢）
       const banner = document.getElementById('changeBanner');
       document.getElementById('changeBannerTitle').textContent = `✅ ${p.verify_code}${b ? `（${b.class_name} ${b.name}）` : ''} 結帳完成！`;
       document.getElementById('changeBannerDetail').textContent =
-        `應收 ${fmtMoney(p.total_amount)}（${p.prints} 張 ${fmtMoney(p.photo_amount)}${p.extra_amount > 0 ? `＋加購 ${fmtMoney(p.extra_amount)}` : ''}）｜實收 ${fmtMoney(p.received_amount)}｜${p.was_already_checked_in ? '原已提早報到，已維持「已報到」' : '已自動強制標記「已報到」'}`;
+        `應收 ${fmtMoney(p.total_amount)}（${p.prints} 張 ${fmtMoney(p.photo_amount)}${p.is_sa_member ? `・學生會折 ${fmtMoney(p.discount_amount)}` : ''}${p.extra_amount > 0 ? `＋加購 ${fmtMoney(p.extra_amount)}` : ''}）｜實收 ${fmtMoney(p.received_amount)}｜${p.was_already_checked_in ? '原已提早報到，已維持「已報到」' : '已自動強制標記「已報到」'}`;
       document.getElementById('changeBannerAmount').textContent = fmtMoney(p.change_amount);
       banner.classList.remove('hidden');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1097,7 +1130,7 @@
   async function voidCurrentPosOrder() {
     const code = uiState.activePosCode;
     if (!code) return;
-    if (!confirm(`確定要作廢序號「${code}」的結帳紀錄嗎？\n（會清除金額，但預設保留「已報到」狀態，可重新結帳）`)) return;
+    if (!confirm(`確定要作廢序號「${code}」的結帳紀錄嗎？\n（會清除金額與優惠標記，但預設保留「已報到」狀態，可重新結帳）`)) return;
     const r = await postAdmin({ action: 'posVoidCheckout', verify_code: code, keep_checkin: true });
     if (r.ok) {
       closePosModal();
@@ -1209,7 +1242,7 @@
     else alert(r.msg || '刪除失敗');
   }
 
-  // ====== 報到核銷分頁（保留原功能＋結帳連動提醒） ======
+  // ====== 報到核銷分頁 ======
   function renderBookings() {
     const kw = (document.getElementById('searchCode').value || '').trim().toLowerCase();
     const day = document.getElementById('filterDay').value;
@@ -1244,6 +1277,7 @@
                 <span>${esc(b.class_name)} ${esc(b.seat_no)} 號 ${esc(b.name)}</span>
                 <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs">${b.people} 人</span>
                 ${paid ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">已結帳 ${fmtMoney(b.total_amount)}</span>` : ''}
+                ${b.is_sa_member ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold">🎫 學生會</span>` : ''}
               </div>
               <div class="text-xs text-slate-600 mt-0.5">📅 ${esc(b.day_label)} ${esc(b.time_range)}｜✉️ ${esc(b.email)}</div>
             </div>
@@ -1298,13 +1332,14 @@
     const checkedCount = scopeBookings.filter(b => b.checkin_status === '已報到').length;
     const bookedPeople = scopeBookings.reduce((a, b) => a + b.people, 0);
     const paidPeople = paidBookings.reduce((a, b) => a + b.people, 0);
+    const saMemberCount = paidBookings.filter(b => b.is_sa_member).length;
+    const saDiscountTotal = paidBookings.reduce((a, b) => a + (b.discount_amount || 0), 0);
 
-    // 方案張數分布
     const pkg = {
       0: { label: '0 張（僅加購周邊／免費）', count: 0, rev: 0 },
-      1: { label: '1 張（$120）', count: 0, rev: 0 },
-      2: { label: '2 張（$200 超值雙張）', count: 0, rev: 0 },
-      3: { label: '3 張（$300 印滿上限）', count: 0, rev: 0 },
+      1: { label: '1 張（一般 $120／學生會 $0）', count: 0, rev: 0 },
+      2: { label: '2 張（一般 $200／學生會 $120）', count: 0, rev: 0 },
+      3: { label: '3 張（一般 $300／學生會 $200）', count: 0, rev: 0 },
       4: { label: '4 張以上（特殊專案）', count: 0, rev: 0 }
     };
     paidBookings.forEach(b => {
@@ -1313,7 +1348,6 @@
       pkg[k].rev += b.photo_amount;
     });
 
-    // 各日匯總（永遠計算所有天，方便檢視三天對比）
     const dailyRows = allDays.map(d => {
       const db = allBookings.filter(b => b.day_label === d);
       const de = allExtras.filter(e => e.day_label === d);
@@ -1339,7 +1373,6 @@
       };
     });
 
-    // 各時段匯總
     const slotRows = getSortedSlots()
       .filter(s => scopeDay === 'ALL' || s.day_label === scopeDay)
       .map(s => {
@@ -1361,7 +1394,6 @@
         };
       });
 
-    // 所有加購／周邊明細
     const extraDetails = [];
     paidBookings.filter(b => b.extra_amount > 0).forEach(b => {
       extraDetails.push({
@@ -1388,6 +1420,7 @@
       scopeBookings, scopeExtras, paidBookings, unpaidBookings,
       totalPrints, photoRev, bookingExtraRev, walkinRev, totalExtraRev, totalRev,
       totalReceived, totalChange, checkedCount, bookedPeople, paidPeople,
+      saMemberCount, saDiscountTotal,
       pkg, dailyRows, slotRows, extraDetails
     };
   }
@@ -1408,7 +1441,6 @@
     const checkoutRate = r.scopeBookings.length > 0 ? ((r.paidBookings.length / r.scopeBookings.length) * 100).toFixed(1) : '0.0';
     const avgOrder = r.paidBookings.length > 0 ? Math.round((r.photoRev + r.bookingExtraRev) / r.paidBookings.length) : 0;
 
-    // KPI
     document.getElementById('reportKpiGrid').innerHTML = `
       <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-sm">
         <div class="text-xs text-amber-300 font-bold">總營收（${r.scopeDay === 'ALL' ? '全部期間' : esc(r.scopeDay)}）</div>
@@ -1416,9 +1448,9 @@
         <div class="text-[11px] text-slate-300 mt-1">預約組均價 ${fmtMoney(avgOrder)}／組</div>
       </div>
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-        <div class="text-xs text-slate-500 font-bold">拍貼機營收</div>
+        <div class="text-xs text-slate-500 font-bold">拍貼機實收營收</div>
         <div class="text-2xl font-black text-red-700 font-mono mt-1">${fmtMoney(r.photoRev)}</div>
-        <div class="text-[11px] text-slate-500 mt-1">總印出 <strong>${r.totalPrints}</strong> 張底片</div>
+        <div class="text-[11px] text-slate-500 mt-1">總印出 <strong>${r.totalPrints}</strong> 張${r.saMemberCount > 0 ? `（含學生會 ${r.saMemberCount} 組）` : ''}</div>
       </div>
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
         <div class="text-xs text-slate-500 font-bold">周邊／其他總營收</div>
@@ -1442,7 +1474,6 @@
       </div>
     `;
 
-    // 各日總結表
     const sumAll = r.dailyRows.reduce((a, x) => ({
       booked: a.booked + x.booked,
       checked: a.checked + x.checked,
@@ -1484,7 +1515,6 @@
         <td class="px-3 py-3 text-right font-mono text-xs">${fmtMoney(allAvg)}</td>
       </tr>`;
 
-    // 方案分布長條圖
     const paidTotalCount = r.paidBookings.length;
     document.getElementById('reportPackageBars').innerHTML = [1, 2, 3, 0, 4].map(k => {
       const p = r.pkg[k];
@@ -1502,10 +1532,10 @@
         </div>`;
     }).join('');
 
-    // 現金核對框
     const cashMatch = (r.totalReceived - r.totalChange) === r.totalRev;
     document.getElementById('reportCashBox').innerHTML = `
-      <div class="flex justify-between py-1.5 border-b border-slate-100"><span>拍貼機收入</span><span class="font-mono font-bold">${fmtMoney(r.photoRev)}</span></div>
+      <div class="flex justify-between py-1.5 border-b border-slate-100"><span>拍貼機收入（折後實收）</span><span class="font-mono font-bold">${fmtMoney(r.photoRev)}</span></div>
+      ${r.saMemberCount > 0 ? `<div class="flex justify-between py-1.5 border-b border-slate-100 text-indigo-700 text-xs"><span>（內含學生會首張免費優惠 ${r.saMemberCount} 組，不重複扣減）</span><span class="font-mono font-bold">原價折抵 -${fmtMoney(r.saDiscountTotal)}</span></div>` : ''}
       <div class="flex justify-between py-1.5 border-b border-slate-100"><span>預約組加購周邊</span><span class="font-mono font-bold">${fmtMoney(r.bookingExtraRev)}</span></div>
       <div class="flex justify-between py-1.5 border-b border-slate-100"><span>現場純周邊單筆</span><span class="font-mono font-bold">${fmtMoney(r.walkinRev)}</span></div>
       <div class="flex justify-between py-1.5 border-b border-slate-200 font-black text-slate-900"><span>應有總營收</span><span class="font-mono">${fmtMoney(r.totalRev)}</span></div>
@@ -1516,7 +1546,6 @@
       </div>
     `;
 
-    // 時段明細表
     document.getElementById('reportSlotTable').innerHTML = r.slotRows.map(s => `
       <tr>
         <td class="px-4 py-2.5 text-xs text-slate-600">${esc(s.day)}</td>
@@ -1530,7 +1559,6 @@
       </tr>
     `).join('');
 
-    // 周邊加購明細
     const exListEl = document.getElementById('reportExtraList');
     if (r.extraDetails.length === 0) {
       exListEl.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">目前沒有任何加購或周邊收入</div>';
@@ -1545,7 +1573,6 @@
         </div>`).join('');
     }
 
-    // 尚未結帳名單
     const upEl = document.getElementById('reportUnpaidList');
     if (r.unpaidBookings.length === 0) {
       upEl.innerHTML = '<div class="p-6 text-center text-xs text-emerald-700 font-bold">🎉 所有預約組皆已結帳完畢！</div>';
@@ -1574,6 +1601,7 @@
       `━━━━━━━━━━━━━━`,
       `💰 總營收：${fmtMoney(r.totalRev)}`,
       `  ├ 拍貼機收入：${fmtMoney(r.photoRev)}（共印出 ${r.totalPrints} 張）`,
+      ...(r.saMemberCount > 0 ? [`  ├ （含學生會優惠 ${r.saMemberCount} 組，折抵 ${fmtMoney(r.saDiscountTotal)}）`] : []),
       `  ├ 預約組加購：${fmtMoney(r.bookingExtraRev)}`,
       `  └ 現場純周邊：${fmtMoney(r.walkinRev)}`,
       ``,
@@ -1626,7 +1654,7 @@
     const r = computeReportData(uiState.reportDay);
     const lines = [];
     lines.push(['斗六家商學生會 聖誕拍貼機營收明細報表', r.scopeDay === 'ALL' ? '全部三日' : r.scopeDay].map(csvCell).join(','));
-    lines.push(['總營收', r.totalRev, '拍貼機營收', r.photoRev, '加購+其他營收', r.totalExtraRev, '總印出張數', r.totalPrints].map(csvCell).join(','));
+    lines.push(['總營收', r.totalRev, '拍貼機營收', r.photoRev, '加購+其他營收', r.totalExtraRev, '總印出張數', r.totalPrints, '學生會優惠組數', r.saMemberCount, '學生會折抵總額', r.saDiscountTotal].map(csvCell).join(','));
     lines.push(['累計實收現金', r.totalReceived, '累計找零', r.totalChange, '現金淨額', r.totalReceived - r.totalChange].map(csvCell).join(','));
     lines.push('');
 
@@ -1638,13 +1666,13 @@
     lines.push('');
 
     lines.push(['【預約組結帳明細】'].map(csvCell).join(','));
-    lines.push(['序號', '日期', '時段', '班級', '座號', '姓名', '人數', '報到狀態', '結帳狀態', '印出張數', '拍貼金額', '加購金額', '加購備註', '應收總額', '實收金額', '找零金額', '結帳時間', '學校帳號'].map(csvCell).join(','));
+    lines.push(['序號', '日期', '時段', '班級', '座號', '姓名', '人數', '報到狀態', '結帳狀態', '印出張數', '拍貼金額', '加購金額', '加購備註', '應收總額', '實收金額', '找零金額', '學生會優惠', '折抵金額', '結帳時間', '學校帳號'].map(csvCell).join(','));
     const sortedB = [...r.scopeBookings].sort((a, b) => parseDayKey(a.day_label) - parseDayKey(b.day_label) || parseTimeMins(a.time_range) - parseTimeMins(b.time_range));
     sortedB.forEach(b => {
       lines.push([
         b.verify_code, b.day_label, b.time_range, b.class_name, b.seat_no, b.name, b.people,
         b.checkin_status, b.pay_status, b.prints, b.photo_amount, b.extra_amount, b.extra_note,
-        b.total_amount, b.received_amount, b.change_amount, b.paid_at, b.email
+        b.total_amount, b.received_amount, b.change_amount, b.is_sa_member ? '是' : '', b.discount_amount || 0, b.paid_at, b.email
       ].map(csvCell).join(','));
     });
     lines.push('');
