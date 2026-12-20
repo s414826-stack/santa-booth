@@ -3,13 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>學生會後台｜聖誕拍貼機管理系統</title>
+  <title>學生會後台｜聖誕拍貼機管理與 POS 系統</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-800 min-h-screen pb-16">
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-20">
 
 <script>
   // ====== 請貼上與 index.html 相同的 Google Apps Script 網址 ======
@@ -20,7 +22,7 @@
 <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4">
   <div class="bg-white rounded-2xl shadow-lg p-6 max-w-sm w-full border border-slate-200">
     <h1 class="text-xl font-black text-slate-900 text-center">🎄 學生會拍貼機後台</h1>
-    <p class="text-xs text-slate-500 text-center mt-1">請輸入管理員密碼</p>
+    <p class="text-xs text-slate-500 text-center mt-1">含場次 POS 收銀與三日營收報表</p>
     <form onsubmit="doLogin(event)" class="mt-5 space-y-3">
       <input id="adminPwdInput" type="password" required placeholder="輸入後台密碼"
         class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-red-600 focus:outline-none" />
@@ -34,70 +36,134 @@
 
 <!-- 主後台介面 -->
 <div id="mainApp" class="hidden">
-  <header class="bg-slate-900 text-white sticky top-0 z-30">
-    <div class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
-      <div class="font-bold text-sm md:text-base">🎄 聖誕拍貼機管理後台</div>
-      <div class="flex items-center gap-2">
-        <button onclick="refreshAdmin()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold">🔄 刷新</button>
-        <button onclick="logout()" class="px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-xs font-bold">登出</button>
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow">
+    <div class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
+      <div class="font-bold text-sm md:text-base truncate">🎄 聖誕拍貼機後台 &amp; POS</div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="refreshAdmin()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold whitespace-nowrap">🔄 刷新</button>
+        <button onclick="logout()" class="px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-xs font-bold whitespace-nowrap">登出</button>
       </div>
     </div>
-    <!-- 分頁導覽 -->
-    <div class="max-w-5xl mx-auto px-4 flex gap-1 border-t border-slate-800">
-      <button onclick="switchTab('checkin')" id="tab-checkin" class="px-4 py-2.5 text-xs md:text-sm font-bold border-b-2 border-amber-400 text-amber-300">
+    <!-- 分頁導覽（手機可橫向滑動不換行） -->
+    <div class="max-w-6xl mx-auto px-4 flex gap-1 border-t border-slate-800 overflow-x-auto no-scrollbar">
+      <button onclick="switchTab('pos')" id="tab-pos" class="px-3.5 py-2.5 text-xs md:text-sm font-bold border-b-2 border-amber-400 text-amber-300 whitespace-nowrap shrink-0">
+        💰 POS 收銀結帳
+      </button>
+      <button onclick="switchTab('checkin')" id="tab-checkin" class="px-3.5 py-2.5 text-xs md:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap shrink-0">
         ✅ 4 碼報到核銷
       </button>
-      <button onclick="switchTab('slots')" id="tab-slots" class="px-4 py-2.5 text-xs md:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white">
-        ➕ 場次管理與加開
+      <button onclick="switchTab('report')" id="tab-report" class="px-3.5 py-2.5 text-xs md:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap shrink-0">
+        📊 營收報表
       </button>
-      <button onclick="switchTab('settings')" id="tab-settings" class="px-4 py-2.5 text-xs md:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white">
-        ⚙️ 開放時間與設定
+      <button onclick="switchTab('slots')" id="tab-slots" class="px-3.5 py-2.5 text-xs md:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap shrink-0">
+        ➕ 場次管理
+      </button>
+      <button onclick="switchTab('settings')" id="tab-settings" class="px-3.5 py-2.5 text-xs md:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap shrink-0">
+        ⚙️ 系統設定
       </button>
     </div>
   </header>
 
-  <main class="max-w-5xl mx-auto px-4 mt-6">
-    <!-- 系統即時負載壓力儀表板（截圖回報用） -->
-    <div id="stressCard" class="bg-white p-4 md:p-5 rounded-2xl border-2 border-emerald-200 mb-4 shadow-sm">
-      <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
-        <div class="flex items-center gap-2">
-          <span class="font-extrabold text-slate-900 text-sm md:text-base">⚡ 搶位系統即時壓力</span>
-          <span id="stressBadge" class="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-800">🟢 系統順暢</span>
-        </div>
-        <span id="stressPercent" class="text-3xl font-black text-emerald-600 font-mono">0%</span>
+  <main class="max-w-6xl mx-auto px-4 mt-5">
+    <!-- 結帳找零完成提醒橫幅 -->
+    <div id="changeBanner" class="hidden mb-4 bg-emerald-700 text-white p-4 rounded-2xl shadow-lg border-2 border-emerald-400 flex items-center justify-between gap-3 flex-wrap">
+      <div>
+        <div id="changeBannerTitle" class="font-black text-base md:text-lg">✅ 結帳完成！</div>
+        <div id="changeBannerDetail" class="text-xs md:text-sm text-emerald-100 mt-0.5"></div>
       </div>
-      <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
+      <div class="flex items-center gap-3">
+        <div class="bg-white text-emerald-900 rounded-xl px-4 py-2 text-center shadow-sm">
+          <div class="text-[11px] font-bold">應找零金額</div>
+          <div id="changeBannerAmount" class="text-2xl md:text-3xl font-black font-mono">$0</div>
+        </div>
+        <button onclick="document.getElementById('changeBanner').classList.add('hidden')" class="px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-xs font-bold">關閉</button>
+      </div>
+    </div>
+
+    <!-- 系統即時負載壓力儀表板 -->
+    <div id="stressCard" class="bg-white p-3.5 md:p-4 rounded-2xl border-2 border-emerald-200 mb-4 shadow-sm">
+      <div class="flex items-center justify-between flex-wrap gap-2 mb-1.5">
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold text-slate-900 text-sm">⚡ 搶位系統即時壓力</span>
+          <span id="stressBadge" class="px-2 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-800">🟢 系統順暢</span>
+        </div>
+        <span id="stressPercent" class="text-2xl font-black text-emerald-600 font-mono">0%</span>
+      </div>
+      <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
         <div id="stressBar" class="h-full bg-emerald-500 transition-all duration-500" style="width: 3%"></div>
       </div>
-      <div class="flex items-center justify-between flex-wrap gap-1 text-xs text-slate-500 mt-2">
+      <div class="flex items-center justify-between flex-wrap gap-1 text-[11px] text-slate-500 mt-1.5">
         <span id="stressDetail">近 15 秒搶位：0 組（上限 25 組/15秒）｜平均排隊：0.0 秒｜超時重試：0 次</span>
         <span id="lastRefreshTime">更新時間：--:--:--</span>
       </div>
     </div>
 
-    <!-- 統計列 -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-      <div class="bg-white p-4 rounded-xl border border-amber-200 bg-amber-50/40">
-        <div class="text-xs font-bold text-amber-800">👀 目前頁面閒置待機</div>
-        <div id="statIdle" class="text-2xl font-black text-amber-600 mt-1">0</div>
+    <!-- 頂部統計列 -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+      <div class="bg-white p-3.5 rounded-xl border border-amber-200 bg-amber-50/40">
+        <div class="text-xs font-bold text-amber-800">👀 頁面閒置待機</div>
+        <div id="statIdle" class="text-2xl font-black text-amber-600 mt-0.5">0</div>
         <div id="statOnlineTotal" class="text-[11px] text-slate-500 mt-0.5">已登入在線總計 0 人</div>
       </div>
-      <div class="bg-white p-4 rounded-xl border border-slate-200">
+      <div class="bg-white p-3.5 rounded-xl border border-slate-200">
         <div class="text-xs text-slate-500">已搶成功組數</div>
-        <div id="statTotal" class="text-2xl font-black text-slate-900 mt-1">0</div>
+        <div id="statTotal" class="text-2xl font-black text-slate-900 mt-0.5">0</div>
+        <div id="statPaidCount" class="text-[11px] text-emerald-700 font-bold mt-0.5">已結帳 0 組</div>
       </div>
-      <div class="bg-white p-4 rounded-xl border border-slate-200">
+      <div class="bg-white p-3.5 rounded-xl border border-slate-200">
         <div class="text-xs text-slate-500">現場已報到</div>
-        <div id="statChecked" class="text-2xl font-black text-emerald-600 mt-1">0</div>
+        <div id="statChecked" class="text-2xl font-black text-emerald-600 mt-0.5">0</div>
+        <div id="statRemainSub" class="text-[11px] text-slate-500 mt-0.5">剩餘名額 0 組</div>
       </div>
-      <div class="bg-white p-4 rounded-xl border border-slate-200">
-        <div class="text-xs text-slate-500">全體剩餘名額</div>
-        <div id="statRemain" class="text-2xl font-black text-red-600 mt-1">0</div>
+      <div class="bg-white p-3.5 rounded-xl border border-red-200 bg-red-50/30">
+        <div class="text-xs font-bold text-red-800">💰 三日累計總營收</div>
+        <div id="statRevenue" class="text-2xl font-black text-red-700 mt-0.5 font-mono">$0</div>
+        <div id="statPrintsTotal" class="text-[11px] text-slate-600 mt-0.5">累計印出 0 張</div>
       </div>
     </div>
 
-    <!-- 分頁 1：4 碼報到核銷 -->
-    <section id="panel-checkin" class="space-y-4">
+    <!-- ====== 分頁 1：POS 收銀結帳（依當天場次排序整理） ====== -->
+    <section id="panel-pos" class="space-y-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-3 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div id="posDayButtons" class="flex flex-wrap gap-2"></div>
+          <button onclick="openExtraSaleModal()"
+            class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-extrabold text-xs md:text-sm whitespace-nowrap shadow-sm">
+            ➕ 新增現場純周邊／其他收入
+          </button>
+        </div>
+
+        <div class="flex flex-col md:flex-row gap-2.5">
+          <input id="posSearch" type="text" oninput="renderPos()"
+            placeholder="🔍 快速搜 4 碼序號、姓名、班級、座號..."
+            class="flex-1 px-4 py-2 border-2 border-red-200 rounded-xl text-sm font-bold focus:ring-2 focus:ring-red-600 focus:outline-none" />
+          <div class="flex flex-wrap gap-1.5" id="posStatusFilters">
+            <button type="button" onclick="setPosStatusFilter('all')" id="posf-all" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white">全部</button>
+            <button type="button" onclick="setPosStatusFilter('unpaid')" id="posf-unpaid" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">未結帳</button>
+            <button type="button" onclick="setPosStatusFilter('early')" id="posf-early" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">已提早報到(未結)</button>
+            <button type="button" onclick="setPosStatusFilter('paid')" id="posf-paid" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">已結帳</button>
+          </div>
+        </div>
+
+        <!-- 當日收銀小結條 -->
+        <div id="posDaySummaryBar" class="rounded-xl bg-slate-900 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs md:text-sm"></div>
+      </div>
+
+      <!-- 依時段排序的場次卡片清單 -->
+      <div id="posSlotContainer" class="space-y-4"></div>
+
+      <!-- 現場純周邊／其他收入列表 -->
+      <div class="bg-white rounded-2xl border border-amber-200 overflow-hidden shadow-sm">
+        <div class="px-4 py-3 bg-amber-50 border-b border-amber-200 flex items-center justify-between flex-wrap gap-2">
+          <div class="font-extrabold text-amber-950 text-sm">🛍️ 現場純周邊／其他單筆收入（不佔拍貼場次）</div>
+          <span id="posExtraSalesTotal" class="text-xs font-black text-amber-900">小計 $0</span>
+        </div>
+        <div id="posExtraSalesList" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- ====== 分頁 2：4 碼報到核銷 ====== -->
+    <section id="panel-checkin" class="hidden space-y-4">
       <div class="bg-white p-4 rounded-xl border border-slate-200 flex flex-col md:flex-row gap-3">
         <input id="searchCode" type="text" oninput="renderBookings()"
           placeholder="🔍 輸入 4 碼序號（如 KQ48）、姓名、班級或帳號快速查詢..."
@@ -109,7 +175,100 @@
       <div id="bookingList" class="space-y-2.5"></div>
     </section>
 
-    <!-- 分頁 2：場次管理與動態加開 -->
+    <!-- ====== 分頁 3：三日營收報表 ====== -->
+    <section id="panel-report" class="hidden space-y-5">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="font-extrabold text-sm text-slate-900">報表範圍：</span>
+          <div id="reportDayButtons" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="copyTextReport()"
+            class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs md:text-sm font-bold whitespace-nowrap">
+            📋 複製文字結算報表
+          </button>
+          <button onclick="exportReportCsv()"
+            class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs md:text-sm font-bold whitespace-nowrap">
+            📥 下載 CSV 明細
+          </button>
+        </div>
+      </div>
+
+      <!-- 報表 KPI -->
+      <div id="reportKpiGrid" class="grid grid-cols-2 lg:grid-cols-3 gap-3"></div>
+
+      <!-- 各日營收明細比較表 -->
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="px-5 py-3.5 border-b border-slate-100 font-extrabold text-slate-900">📅 各日營收與組數總結</div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left whitespace-nowrap">
+            <thead class="bg-slate-50 text-slate-600 text-xs">
+              <tr>
+                <th class="px-4 py-3">日期</th>
+                <th class="px-3 py-3 text-right">預約</th>
+                <th class="px-3 py-3 text-right">已報到</th>
+                <th class="px-3 py-3 text-right">已結帳</th>
+                <th class="px-3 py-3 text-right">底片張數</th>
+                <th class="px-3 py-3 text-center">1 / 2 / 3張組數</th>
+                <th class="px-3 py-3 text-right">拍貼營收</th>
+                <th class="px-3 py-3 text-right">加購＋其他</th>
+                <th class="px-4 py-3 text-right">當日總營收</th>
+                <th class="px-3 py-3 text-right">均價/組</th>
+              </tr>
+            </thead>
+            <tbody id="reportDailyTable" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 方案分布與現金核對 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="font-extrabold text-slate-900 mb-3">🎞️ 列印方案張數分布</h3>
+          <div id="reportPackageBars" class="space-y-3"></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="font-extrabold text-slate-900 mb-3">💵 收銀箱現金核對</h3>
+          <div id="reportCashBox" class="space-y-2.5 text-sm"></div>
+        </div>
+      </div>
+
+      <!-- 各時段營收明細 -->
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="px-5 py-3.5 border-b border-slate-100 font-extrabold text-slate-900">🕒 各時段結帳與營收明細</div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left whitespace-nowrap">
+            <thead class="bg-slate-50 text-slate-600 text-xs">
+              <tr>
+                <th class="px-4 py-2.5">日期</th>
+                <th class="px-3 py-2.5">時段</th>
+                <th class="px-3 py-2.5 text-right">預約/上限</th>
+                <th class="px-3 py-2.5 text-right">已結帳</th>
+                <th class="px-3 py-2.5 text-right">張數</th>
+                <th class="px-3 py-2.5 text-right">拍貼營收</th>
+                <th class="px-3 py-2.5 text-right">加購營收</th>
+                <th class="px-4 py-2.5 text-right">時段合計</th>
+              </tr>
+            </thead>
+            <tbody id="reportSlotTable" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 周邊 / 加購明細 & 尚未結帳提醒 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          <div class="px-5 py-3.5 border-b border-slate-100 font-extrabold text-slate-900">🛍️ 加購與其他周邊明細</div>
+          <div id="reportExtraList" class="divide-y divide-slate-100 max-h-80 overflow-y-auto"></div>
+        </div>
+        <div class="bg-white rounded-2xl border border-amber-200 overflow-hidden shadow-sm">
+          <div class="px-5 py-3.5 border-b border-amber-100 bg-amber-50/60 font-extrabold text-amber-950">⚠️ 尚未結帳名單</div>
+          <div id="reportUnpaidList" class="divide-y divide-slate-100 max-h-80 overflow-y-auto"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====== 分頁 4：場次管理與動態加開 ====== -->
     <section id="panel-slots" class="hidden space-y-6">
       <div class="bg-white p-5 rounded-xl border border-slate-200">
         <h2 class="font-extrabold text-slate-900 mb-3">➕ 動態加開新場次</h2>
@@ -133,7 +292,7 @@
       </div>
     </section>
 
-    <!-- 分頁 3：系統設定 -->
+    <!-- ====== 分頁 5：系統設定 ====== -->
     <section id="panel-settings" class="hidden">
       <div class="bg-white p-5 rounded-xl border border-slate-200 max-w-lg space-y-4">
         <h2 class="font-extrabold text-slate-900">⚙️ 系統設定</h2>
@@ -143,7 +302,7 @@
             <input id="cfg_open_time" type="text" required
               class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono" />
             <p class="text-xs text-slate-500 mt-1">
-              正式時間為 <code>2026-12-19 20:00:00</code>；測試時可暫時改成今天較早的時間，測完再改回來即可。
+              正式時間為 <code>2026-12-19 20:00:00</code>；測試時可暫時改成較早時間，測完再改回來即可。
             </p>
           </div>
           <div>
@@ -160,9 +319,231 @@
   </main>
 </div>
 
+<!-- ====== 彈窗：POS 收銀結帳 ====== -->
+<div id="posModal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-3 overflow-y-auto">
+  <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl my-auto overflow-hidden">
+    <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+      <div>
+        <div class="text-xs text-amber-300 font-bold">💰 POS 收銀結帳</div>
+        <div id="pmTitle" class="text-base md:text-lg font-black mt-0.5">--</div>
+      </div>
+      <button onclick="closePosModal()" class="text-slate-400 hover:text-white text-2xl leading-none px-1">&times;</button>
+    </div>
+
+    <form onsubmit="submitPosCheckout(event)" class="p-5 space-y-4">
+      <!-- 狀態提示（提醒提早報到 / 強制報到機制） -->
+      <div id="pmCheckinNotice" class="text-xs rounded-xl px-3.5 py-2.5 font-bold"></div>
+
+      <!-- 步驟 1：輸入拍貼底片列印張數 -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="text-xs font-extrabold text-slate-700">1. 底片列印張數（1張 $120｜2張 $200｜3張 $300）</label>
+          <span id="pmPhotoSubtotal" class="text-sm font-black text-red-700 font-mono">$0</span>
+        </div>
+        <div class="grid grid-cols-4 gap-2 mb-2">
+          <button type="button" onclick="setPosPrints(0)" id="pm-pbtn-0" class="py-2.5 rounded-xl border-2 text-xs md:text-sm font-black transition">0 張<div class="text-[11px] font-bold opacity-80">$0</div></button>
+          <button type="button" onclick="setPosPrints(1)" id="pm-pbtn-1" class="py-2.5 rounded-xl border-2 text-xs md:text-sm font-black transition">1 張<div class="text-[11px] font-bold opacity-80">$120</div></button>
+          <button type="button" onclick="setPosPrints(2)" id="pm-pbtn-2" class="py-2.5 rounded-xl border-2 text-xs md:text-sm font-black transition">2 張<div class="text-[11px] font-bold opacity-80">$200</div></button>
+          <button type="button" onclick="setPosPrints(3)" id="pm-pbtn-3" class="py-2.5 rounded-xl border-2 text-xs md:text-sm font-black transition">3 張<div class="text-[11px] font-bold opacity-80">$300</div></button>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-slate-500 whitespace-nowrap">自訂張數：</span>
+          <button type="button" onclick="stepPosPrints(-1)" class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 font-black text-base">-</button>
+          <input id="pmPrints" type="number" min="0" max="20" step="1" value="1" oninput="recalcPosModal()"
+            class="w-20 text-center px-2 py-1.5 border border-slate-300 rounded-lg text-sm font-black font-mono" />
+          <button type="button" onclick="stepPosPrints(1)" class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 font-black text-base">+</button>
+          <span id="pmPrintsWarn" class="hidden text-[11px] font-bold text-amber-700">超上限3張，多出每張暫+$100</span>
+        </div>
+      </div>
+
+      <!-- 步驟 2：加購／其他周邊金額 -->
+      <div class="pt-3 border-t border-slate-100">
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="text-xs font-extrabold text-slate-700">2. 其他加購／周邊金額（選填）</label>
+          <span id="pmExtraSubtotal" class="text-sm font-black text-amber-700 font-mono">$0</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5 mb-2">
+          <button type="button" onclick="addPosExtra(10)" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">+10</button>
+          <button type="button" onclick="addPosExtra(20)" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">+20</button>
+          <button type="button" onclick="addPosExtra(30)" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">+30</button>
+          <button type="button" onclick="addPosExtra(50)" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">+50</button>
+          <button type="button" onclick="addPosExtra(100)" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">+100</button>
+          <button type="button" onclick="setPosExtra(0)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">歸零</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="pmExtraAmount" type="number" min="0" step="1" value="0" placeholder="加購金額" oninput="recalcPosModal()"
+            class="px-3 py-2 border border-slate-300 rounded-xl text-sm font-black font-mono" />
+          <input id="pmExtraNote" type="text" placeholder="備註（例：貼紙x1、鑰匙圈）"
+            class="sm:col-span-2 px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+        </div>
+      </div>
+
+      <!-- 應收總額 -->
+      <div class="rounded-2xl bg-slate-900 text-white p-4 flex items-center justify-between gap-2">
+        <div>
+          <div class="text-xs text-slate-300 font-bold">應收總金額</div>
+          <div id="pmBreakdown" class="text-[11px] text-slate-400 mt-0.5">拍貼 $120 + 加購 $0</div>
+        </div>
+        <div id="pmTotalAmount" class="text-3xl font-black text-amber-300 font-mono">$120</div>
+      </div>
+
+      <!-- 步驟 3：收款輸入盒 & 自動換算找零 -->
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1.5">3. 實收金額（元）</label>
+        <div class="flex flex-wrap gap-1.5 mb-2">
+          <button type="button" onclick="setPosReceivedExact()" id="pmExactBtn" class="px-3 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-xs font-black">剛好</button>
+          <button type="button" onclick="setPosReceived(200)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold font-mono">$200</button>
+          <button type="button" onclick="setPosReceived(300)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold font-mono">$300</button>
+          <button type="button" onclick="setPosReceived(500)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold font-mono">$500</button>
+          <button type="button" onclick="setPosReceived(1000)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold font-mono">$1000</button>
+        </div>
+        <input id="pmReceived" type="number" min="0" step="1" placeholder="請輸入對方付了多少錢" oninput="recalcPosModal()"
+          class="w-full px-4 py-2.5 border-2 border-slate-400 focus:border-red-600 focus:outline-none rounded-xl text-xl font-black font-mono" />
+
+        <!-- 找零顯示盒 -->
+        <div id="pmChangeBox" class="mt-3 rounded-xl p-3.5 text-center border-2"></div>
+      </div>
+
+      <button id="pmSubmitBtn" type="submit"
+        class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:text-slate-500 text-white font-black text-base shadow transition">
+        ✅ 完成找零並強制報到完畢
+      </button>
+
+      <div id="pmVoidWrap" class="hidden pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+        <span id="pmPaidAtText" class="text-slate-400"></span>
+        <button type="button" onclick="voidCurrentPosOrder()" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-bold">
+          ↩️ 作廢此筆結帳紀錄
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ====== 彈窗：新增現場純周邊／其他收入 ====== -->
+<div id="extraSaleModal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-3 overflow-y-auto">
+  <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl my-auto overflow-hidden">
+    <div class="bg-amber-500 text-stone-950 px-5 py-3.5 flex items-center justify-between">
+      <div class="font-black text-base">🛍️ 新增現場純周邊／其他收入</div>
+      <button onclick="document.getElementById('extraSaleModal').classList.add('hidden')" class="text-stone-800 hover:text-black text-2xl leading-none">&times;</button>
+    </div>
+    <form onsubmit="submitExtraSale(event)" class="p-5 space-y-3.5">
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">歸屬日期</label>
+        <select id="esDay" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white font-bold"></select>
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">周邊／項目說明 *</label>
+        <input id="esNote" type="text" required placeholder="例如：聖誕貼紙 × 2、鑰匙圈"
+          class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">應收金額（元） *</label>
+        <div class="flex flex-wrap gap-1.5 mb-2">
+          <button type="button" onclick="addEsAmount(20)" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">+20</button>
+          <button type="button" onclick="addEsAmount(30)" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">+30</button>
+          <button type="button" onclick="addEsAmount(50)" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">+50</button>
+          <button type="button" onclick="addEsAmount(100)" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">+100</button>
+          <button type="button" onclick="setEsAmount(0)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold">歸零</button>
+        </div>
+        <input id="esAmount" type="number" min="1" step="1" required value="50" oninput="recalcExtraSale()"
+          class="w-full px-3 py-2 border border-slate-300 rounded-xl text-lg font-black font-mono" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold text-slate-700 mb-1">實收現金（元） *</label>
+        <div class="flex flex-wrap gap-1.5 mb-2">
+          <button type="button" onclick="setEsReceivedExact()" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-900 text-xs font-black">剛好</button>
+          <button type="button" onclick="setEsReceived(100)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold font-mono">$100</button>
+          <button type="button" onclick="setEsReceived(200)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold font-mono">$200</button>
+          <button type="button" onclick="setEsReceived(500)" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold font-mono">$500</button>
+        </div>
+        <input id="esReceived" type="number" min="0" step="1" required placeholder="輸入實收金額" oninput="recalcExtraSale()"
+          class="w-full px-3 py-2 border border-slate-300 rounded-xl text-lg font-black font-mono" />
+        <div id="esChangeBox" class="mt-2 rounded-xl p-2.5 text-center text-sm font-black border-2"></div>
+      </div>
+      <button id="esSubmitBtn" type="submit"
+        class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:bg-slate-300 text-stone-950 font-black text-sm">
+        ✅ 確認入帳並記錄
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- ====== 彈窗：文字報表複製備援 ====== -->
+<div id="copyReportModal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-3">
+    <div class="flex items-center justify-between">
+      <div class="font-black text-slate-900">📋 結算報表文字（可直接全選複製）</div>
+      <button onclick="document.getElementById('copyReportModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+    </div>
+    <textarea id="copyReportTextarea" rows="12" readonly class="w-full p-3 border border-slate-300 rounded-xl text-xs font-mono bg-slate-50"></textarea>
+    <button onclick="selectCopyTextarea()" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold text-sm">全選並複製</button>
+  </div>
+</div>
+
 <script>
   let adminPwd = sessionStorage.getItem('santa_admin_pwd') || '';
-  let adminData = { slots: [], bookings: [], settings: {} };
+  let adminData = { slots: [], bookings: [], extraSales: [], settings: {} };
+  let uiState = {
+    tab: 'pos',
+    posDayInitialized: false,
+    posDay: '',
+    posStatus: 'all',
+    reportDay: 'ALL',
+    activePosCode: null
+  };
+
+  // HTML 安全跳脫
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // 計價公式（與後端 Code.gs 完全一致）
+  function calcPhotoPrice(prints) {
+    const n = Math.floor(Number(prints) || 0);
+    if (n <= 0) return 0;
+    if (n === 1) return 120;
+    if (n === 2) return 200;
+    if (n === 3) return 300;
+    return 300 + (n - 3) * 100;
+  }
+
+  function parseDayKey(dayLabel) {
+    const m = String(dayLabel || '').match(/(\d{1,2})\/(\d{1,2})/);
+    return m ? (Number(m[1]) * 100 + Number(m[2])) : 9999;
+  }
+
+  function parseTimeMins(timeRange) {
+    const s = String(timeRange || '').replace(/：/g, ':');
+    const m = s.match(/(\d{1,2}):(\d{2})/);
+    return m ? (Number(m[1]) * 60 + Number(m[2])) : 9999;
+  }
+
+  function getSortedDays() {
+    const set = new Set();
+    (adminData.slots || []).forEach(s => { if (s.day_label) set.add(s.day_label); });
+    (adminData.bookings || []).forEach(b => { if (b.day_label) set.add(b.day_label); });
+    (adminData.extraSales || []).forEach(e => { if (e.day_label) set.add(e.day_label); });
+    return Array.from(set).sort((a, b) => parseDayKey(a) - parseDayKey(b) || a.localeCompare(b));
+  }
+
+  function getSortedSlots() {
+    return [...(adminData.slots || [])].sort((a, b) => {
+      const d = parseDayKey(a.day_label) - parseDayKey(b.day_label);
+      if (d !== 0) return d;
+      const t = parseTimeMins(a.time_range) - parseTimeMins(b.time_range);
+      if (t !== 0) return t;
+      return String(a.slot_id).localeCompare(String(b.slot_id));
+    });
+  }
+
+  function fmtMoney(n) {
+    return '$' + Math.round(Number(n) || 0).toLocaleString('zh-TW');
+  }
 
   window.addEventListener('DOMContentLoaded', () => {
     if (adminPwd) loadAdminData();
@@ -192,14 +573,41 @@
       const data = await res.json();
       if (!data.ok) return false;
 
+      data.extraSales = data.extraSales || [];
+      data.bookings = (data.bookings || []).map(b => ({
+        ...b,
+        pay_status: b.pay_status === '已結帳' ? '已結帳' : '未結帳',
+        prints: Number(b.prints) || 0,
+        photo_amount: Number(b.photo_amount) || 0,
+        extra_amount: Number(b.extra_amount) || 0,
+        total_amount: Number(b.total_amount) || 0,
+        received_amount: Number(b.received_amount) || 0,
+        change_amount: Number(b.change_amount) || 0,
+        extra_note: String(b.extra_note || '')
+      }));
+
       sessionStorage.setItem('santa_admin_pwd', adminPwd);
       adminData = data;
       document.getElementById('loginScreen').classList.add('hidden');
       document.getElementById('mainApp').classList.remove('hidden');
 
+      // 首次載入自動對準今天日期（若不在活動三天內則預設第一天）
+      const days = getSortedDays();
+      if (!uiState.posDayInitialized && days.length > 0) {
+        const now = new Date();
+        const todayKey = (now.getMonth() + 1) * 100 + now.getDate();
+        const matchToday = days.find(d => parseDayKey(d) === todayKey);
+        uiState.posDay = matchToday || days[0];
+        uiState.posDayInitialized = true;
+      } else if (uiState.posDay !== 'ALL' && days.length > 0 && !days.includes(uiState.posDay)) {
+        uiState.posDay = days[0];
+      }
+
       renderStats();
       renderDayFilter();
+      renderPos();
       renderBookings();
+      renderReport();
       renderSlotsAdmin();
       document.getElementById('cfg_open_time').value = data.settings.open_time || '';
       return true;
@@ -209,18 +617,28 @@
   }
 
   function renderStats() {
-    const total = adminData.bookings.length;
-    const checked = adminData.bookings.filter(b => b.checkin_status === '已報到').length;
-    const remain = adminData.slots
+    const bookings = adminData.bookings || [];
+    const extraSales = adminData.extraSales || [];
+    const total = bookings.length;
+    const paidBookings = bookings.filter(b => b.pay_status === '已結帳');
+    const checked = bookings.filter(b => b.checkin_status === '已報到').length;
+    const remain = (adminData.slots || [])
       .filter(s => s.status === '開放')
       .reduce((acc, s) => acc + Math.max(0, s.max_groups - s.booked), 0);
+
+    const totalPrints = paidBookings.reduce((a, b) => a + b.prints, 0);
+    const totalBookingRev = paidBookings.reduce((a, b) => a + b.total_amount, 0);
+    const totalWalkinRev = extraSales.reduce((a, e) => a + (Number(e.amount) || 0), 0);
 
     const on = adminData.onlineStats || { totalOnline: 0, idleWaiting: 0 };
     document.getElementById('statIdle').textContent = on.idleWaiting;
     document.getElementById('statOnlineTotal').textContent = `已登入在線總計 ${on.totalOnline} 人`;
     document.getElementById('statTotal').textContent = total;
+    document.getElementById('statPaidCount').textContent = `已結帳 ${paidBookings.length} 組`;
     document.getElementById('statChecked').textContent = checked;
-    document.getElementById('statRemain').textContent = remain;
+    document.getElementById('statRemainSub').textContent = `全體剩餘名額 ${remain} 組`;
+    document.getElementById('statRevenue').textContent = fmtMoney(totalBookingRev + totalWalkinRev);
+    document.getElementById('statPrintsTotal').textContent = `累計印出 ${totalPrints} 張`;
 
     const st = adminData.stress || { req15s: 0, avgWaitSec: 0, busyCount: 0, loadPercent: 0 };
     const pct = st.loadPercent;
@@ -236,22 +654,22 @@
     const bar = document.getElementById('stressBar');
 
     if (pct >= 80) {
-      card.className = 'bg-white p-4 md:p-5 rounded-2xl border-2 border-red-400 mb-4 shadow-sm';
-      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-black bg-red-100 text-red-800';
+      card.className = 'bg-white p-3.5 md:p-4 rounded-2xl border-2 border-red-400 mb-4 shadow-sm';
+      badge.className = 'px-2 py-0.5 rounded-full text-xs font-black bg-red-100 text-red-800';
       badge.textContent = '🔴 瀕臨極限／滿載排隊中';
-      pctText.className = 'text-3xl font-black text-red-600 font-mono';
+      pctText.className = 'text-2xl font-black text-red-600 font-mono';
       bar.className = 'h-full bg-red-600 transition-all duration-500';
     } else if (pct >= 45) {
-      card.className = 'bg-white p-4 md:p-5 rounded-2xl border-2 border-amber-300 mb-4 shadow-sm';
-      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-800';
+      card.className = 'bg-white p-3.5 md:p-4 rounded-2xl border-2 border-amber-300 mb-4 shadow-sm';
+      badge.className = 'px-2 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-800';
       badge.textContent = '🟡 排隊處理中';
-      pctText.className = 'text-3xl font-black text-amber-600 font-mono';
+      pctText.className = 'text-2xl font-black text-amber-600 font-mono';
       bar.className = 'h-full bg-amber-500 transition-all duration-500';
     } else {
-      card.className = 'bg-white p-4 md:p-5 rounded-2xl border-2 border-emerald-200 mb-4 shadow-sm';
-      badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-800';
+      card.className = 'bg-white p-3.5 md:p-4 rounded-2xl border-2 border-emerald-200 mb-4 shadow-sm';
+      badge.className = 'px-2 py-0.5 rounded-full text-xs font-black bg-emerald-100 text-emerald-800';
       badge.textContent = '🟢 系統順暢';
-      pctText.className = 'text-3xl font-black text-emerald-600 font-mono';
+      pctText.className = 'text-2xl font-black text-emerald-600 font-mono';
       bar.className = 'h-full bg-emerald-500 transition-all duration-500';
     }
   }
@@ -259,16 +677,543 @@
   function renderDayFilter() {
     const sel = document.getElementById('filterDay');
     const current = sel.value;
-    const days = [...new Set(adminData.slots.map(s => s.day_label))];
+    const days = getSortedDays();
     sel.innerHTML = '<option value="">全部日期</option>' +
-      days.map(d => `<option value="${d}">${d}</option>`).join('');
+      days.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
     sel.value = current;
   }
 
+  // ====== POS 分頁 ======
+  function setPosDay(day) {
+    uiState.posDay = day;
+    renderPos();
+  }
+
+  function setPosStatusFilter(st) {
+    uiState.posStatus = st;
+    ['all', 'unpaid', 'early', 'paid'].forEach(k => {
+      const btn = document.getElementById('posf-' + k);
+      btn.className = (k === st)
+        ? 'px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white'
+        : 'px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200';
+    });
+    renderPos();
+  }
+
+  function renderPos() {
+    const days = getSortedDays();
+    const dayBtnsEl = document.getElementById('posDayButtons');
+    const allBtnOptions = [...days, 'ALL'];
+    dayBtnsEl.innerHTML = allBtnOptions.map(d => {
+      const active = uiState.posDay === d;
+      const label = d === 'ALL' ? '全部三天' : d;
+      return `<button type="button" onclick="setPosDay(${esc(JSON.stringify(d))})"
+        class="px-3.5 py-2 rounded-xl text-xs md:text-sm font-black transition whitespace-nowrap ${
+          active ? 'bg-red-700 text-white shadow' : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+        }">${esc(label)}</button>`;
+    }).join('');
+
+    const kw = (document.getElementById('posSearch').value || '').trim().toLowerCase();
+    const filterStatus = uiState.posStatus;
+
+    // 篩選當日（或全部）預約與純周邊收入
+    const scopeBookings = (adminData.bookings || []).filter(b => uiState.posDay === 'ALL' || b.day_label === uiState.posDay);
+    const scopeExtras = (adminData.extraSales || []).filter(e => uiState.posDay === 'ALL' || e.day_label === uiState.posDay);
+
+    // 當日收銀小結
+    const paidB = scopeBookings.filter(b => b.pay_status === '已結帳');
+    const photoRev = paidB.reduce((a, b) => a + b.photo_amount, 0);
+    const bExtraRev = paidB.reduce((a, b) => a + b.extra_amount, 0);
+    const walkinRev = scopeExtras.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const dayTotalRev = photoRev + bExtraRev + walkinRev;
+    const dayPrints = paidB.reduce((a, b) => a + b.prints, 0);
+
+    const dayLabelText = uiState.posDay === 'ALL' ? '全部日期' : uiState.posDay;
+    document.getElementById('posDaySummaryBar').innerHTML = `
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span class="font-black text-amber-300">📅 ${esc(dayLabelText)}</span>
+        <span>已結帳 <strong>${paidB.length} / ${scopeBookings.length}</strong> 組</span>
+        <span>拍貼 <strong>${fmtMoney(photoRev)}</strong>（${dayPrints} 張）</span>
+        <span>加購/周邊 <strong>${fmtMoney(bExtraRev + walkinRev)}</strong></span>
+      </div>
+      <div class="text-sm md:text-base font-black text-emerald-300 font-mono">當日總收 ${fmtMoney(dayTotalRev)}</div>
+    `;
+
+    // 依日期與時段排序整理場次
+    const sortedSlots = getSortedSlots().filter(s => uiState.posDay === 'ALL' || s.day_label === uiState.posDay);
+    const groupedMap = new Map();
+    sortedSlots.forEach(s => {
+      groupedMap.set(s.slot_id, { slot: s, bookings: [] });
+    });
+
+    // 將預約塞進對應場次（並處理場次ID對不到的資料）
+    const sortedScopeBookings = [...scopeBookings].sort((a, b) => {
+      const d = parseDayKey(a.day_label) - parseDayKey(b.day_label);
+      if (d !== 0) return d;
+      const t = parseTimeMins(a.time_range) - parseTimeMins(b.time_range);
+      if (t !== 0) return t;
+      return String(a.created_at).localeCompare(String(b.created_at));
+    });
+
+    sortedScopeBookings.forEach(b => {
+      if (!groupedMap.has(b.slot_id)) {
+        groupedMap.set(b.slot_id, {
+          slot: { slot_id: b.slot_id, day_label: b.day_label, time_range: b.time_range, max_groups: 0, status: '已關閉/其他' },
+          bookings: []
+        });
+      }
+      groupedMap.get(b.slot_id).bookings.push(b);
+    });
+
+    const groupsArr = Array.from(groupedMap.values()).sort((a, b) => {
+      const d = parseDayKey(a.slot.day_label) - parseDayKey(b.slot.day_label);
+      if (d !== 0) return d;
+      const t = parseTimeMins(a.slot.time_range) - parseTimeMins(b.slot.time_range);
+      if (t !== 0) return t;
+      return String(a.slot.slot_id).localeCompare(String(b.slot.slot_id));
+    });
+
+    const container = document.getElementById('posSlotContainer');
+    let renderedCount = 0;
+
+    const cardsHtml = groupsArr.map(({ slot, bookings }) => {
+      const visible = bookings.filter(b => {
+        if (filterStatus === 'unpaid' && b.pay_status === '已結帳') return false;
+        if (filterStatus === 'paid' && b.pay_status !== '已結帳') return false;
+        if (filterStatus === 'early' && !(b.checkin_status === '已報到' && b.pay_status !== '已結帳')) return false;
+        if (kw) {
+          const hay = `${b.verify_code} ${b.class_name} ${b.seat_no} ${b.name} ${b.email}`.toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+
+      if ((kw || filterStatus !== 'all') && visible.length === 0) return '';
+      renderedCount += 1;
+
+      const slotPaidCount = bookings.filter(b => b.pay_status === '已結帳').length;
+      const slotUnpaid = bookings.length - slotPaidCount;
+      const statusPill = bookings.length === 0
+        ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 text-slate-600">尚無預約</span>'
+        : slotUnpaid === 0
+          ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">✅ 本場全數結帳</span>'
+          : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">待結帳 ${slotUnpaid} 組</span>`;
+
+      const rowsHtml = visible.length === 0
+        ? '<div class="px-4 py-3 text-xs text-slate-400">此時段目前沒有預約組數</div>'
+        : visible.map(b => {
+            const isPaid = b.pay_status === '已結帳';
+            const isChecked = b.checkin_status === '已報到';
+            const codeBadgeCls = isPaid
+              ? 'bg-emerald-600 text-white'
+              : isChecked
+                ? 'bg-amber-400 text-amber-950'
+                : 'bg-red-100 text-red-800';
+            const rowCls = isPaid
+              ? 'bg-emerald-50/40'
+              : isChecked
+                ? 'bg-amber-50/40'
+                : 'bg-white';
+
+            return `
+              <div class="p-3.5 md:px-4 ${rowCls} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-start sm:items-center gap-3 min-w-0">
+                  <div class="px-3 py-2 rounded-xl font-mono text-lg md:text-xl font-black tracking-wider shrink-0 ${codeBadgeCls}">${esc(b.verify_code)}</div>
+                  <div class="min-w-0">
+                    <div class="font-extrabold text-slate-900 flex flex-wrap items-center gap-1.5">
+                      <span>${esc(b.class_name)} ${esc(b.seat_no)} 號 ${esc(b.name)}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">${b.people} 人</span>
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${isChecked ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">
+                        ${isChecked ? '✅ 已報到' : '未報到'}
+                      </span>
+                    </div>
+                    <div class="text-xs text-slate-600 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      ${isPaid
+                        ? `<span class="font-black text-emerald-700">已結帳 ${fmtMoney(b.total_amount)}</span>
+                           <span>（拍貼 ${b.prints} 張 ${fmtMoney(b.photo_amount)}${b.extra_amount > 0 ? `＋加購 ${fmtMoney(b.extra_amount)}` : ''}）</span>
+                           ${b.extra_note ? `<span class="text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">${esc(b.extra_note)}</span>` : ''}
+                           <span class="text-slate-400">實收 ${fmtMoney(b.received_amount)} / 找零 ${fmtMoney(b.change_amount)}</span>`
+                        : `<span class="text-rose-700 font-bold">尚未結帳</span>${isChecked ? '<span class="text-amber-700 font-bold">（已提早報到，印好後請結帳）</span>' : ''}`
+                      }
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  ${!isChecked
+                    ? `<button type="button" onclick="earlyCheckin('${esc(b.verify_code)}')"
+                        class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 whitespace-nowrap">
+                        👋 提早報到
+                       </button>`
+                    : ''
+                  }
+                  <button type="button" onclick="openPosModal('${esc(b.verify_code)}')"
+                    class="px-4 py-2 rounded-xl text-xs md:text-sm font-black whitespace-nowrap shadow-sm ${
+                      isPaid
+                        ? 'bg-white hover:bg-slate-100 text-slate-800 border border-slate-300'
+                        : 'bg-red-700 hover:bg-red-800 text-white'
+                    }">
+                    ${isPaid ? '✏️ 查看／修改結帳' : '💰 結帳收款'}
+                  </button>
+                </div>
+              </div>`;
+          }).join('');
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+          <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs font-bold text-slate-500">${esc(slot.day_label)}</span>
+              <span class="font-black text-slate-900 text-base">${esc(slot.time_range)}</span>
+              <span class="text-xs text-slate-500 font-bold">（${bookings.length}${slot.max_groups ? ` / ${slot.max_groups}` : ''} 組）</span>
+              ${slot.status !== '開放' ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold">${esc(slot.status)}</span>` : ''}
+            </div>
+            ${statusPill}
+          </div>
+          <div class="divide-y divide-slate-100">${rowsHtml}</div>
+        </div>`;
+    }).join('');
+
+    container.innerHTML = renderedCount === 0
+      ? '<div class="bg-white p-8 rounded-2xl border border-slate-200 text-center text-slate-400 text-sm">目前篩選條件下沒有符合的場次或預約</div>'
+      : cardsHtml;
+
+    // 渲染當日純周邊／其他收入
+    document.getElementById('posExtraSalesTotal').textContent = `小計 ${fmtMoney(walkinRev)}（${scopeExtras.length} 筆）`;
+    const exBox = document.getElementById('posExtraSalesList');
+    if (scopeExtras.length === 0) {
+      exBox.innerHTML = '<div class="px-4 py-4 text-xs text-slate-400 text-center">尚無現場純周邊單筆收入紀錄</div>';
+    } else {
+      exBox.innerHTML = scopeExtras.map(e => `
+        <div class="px-4 py-3 flex items-center justify-between gap-2 text-sm">
+          <div>
+            <span class="font-bold text-slate-900">${esc(e.item_note)}</span>
+            <span class="ml-2 text-xs text-slate-500">${esc(e.day_label)}｜${esc((e.created_at || '').slice(11, 16) || e.created_at)}</span>
+            <div class="text-xs text-slate-500">實收 ${fmtMoney(e.received_amount)} ／ 找零 ${fmtMoney(e.change_amount)}</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="font-black text-amber-800 font-mono">${fmtMoney(e.amount)}</span>
+            <button type="button" onclick="deleteExtraSale('${esc(e.sale_id)}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold">刪除</button>
+          </div>
+        </div>`).join('');
+    }
+  }
+
+  async function earlyCheckin(code) {
+    const r = await postAdmin({ action: 'toggleCheckin', verify_code: code, force_status: '已報到' });
+    if (r.ok) {
+      await loadAdminData();
+    } else {
+      alert(r.msg || '提早報到失敗');
+    }
+  }
+
+  // ====== POS 結帳彈窗控制 ======
+  function openPosModal(code) {
+    const b = (adminData.bookings || []).find(x => x.verify_code === code);
+    if (!b) return;
+    uiState.activePosCode = code;
+
+    document.getElementById('pmTitle').textContent = `${b.verify_code}｜${b.class_name} ${b.seat_no}號 ${b.name}（${b.people}人）· ${b.day_label} ${b.time_range}`;
+
+    const notice = document.getElementById('pmCheckinNotice');
+    if (b.pay_status === '已結帳') {
+      notice.className = 'text-xs rounded-xl px-3.5 py-2.5 font-bold bg-emerald-50 border border-emerald-200 text-emerald-900';
+      notice.textContent = '✏️ 此組已完成結帳並報到。修改金額後按下確認會更新紀錄並維持「已報到」狀態。';
+    } else if (b.checkin_status === '已報到') {
+      notice.className = 'text-xs rounded-xl px-3.5 py-2.5 font-bold bg-amber-50 border border-amber-200 text-amber-900';
+      notice.textContent = '👋 此組已「提早報到」！完成找零結帳後，系統會繼續強制維持「已報到」狀態（不會取消報到）。';
+    } else {
+      notice.className = 'text-xs rounded-xl px-3.5 py-2.5 font-bold bg-blue-50 border border-blue-200 text-blue-900';
+      notice.textContent = 'ℹ️ 目前為「未報到」。按下確認完成找零後，系統將自動強制標記為「已報到」。';
+    }
+
+    const prints = b.pay_status === '已結帳' ? b.prints : 2;
+    const extraAmt = b.pay_status === '已結帳' ? b.extra_amount : 0;
+    const extraNote = b.pay_status === '已結帳' ? b.extra_note : '';
+    const recv = b.pay_status === '已結帳' ? b.received_amount : '';
+
+    document.getElementById('pmPrints').value = prints;
+    document.getElementById('pmExtraAmount').value = extraAmt;
+    document.getElementById('pmExtraNote').value = extraNote;
+    document.getElementById('pmReceived').value = recv;
+
+    const voidWrap = document.getElementById('pmVoidWrap');
+    if (b.pay_status === '已結帳') {
+      voidWrap.classList.remove('hidden');
+      document.getElementById('pmPaidAtText').textContent = `原結帳時間：${b.paid_at || '已結帳'}`;
+    } else {
+      voidWrap.classList.add('hidden');
+    }
+
+    recalcPosModal();
+    document.getElementById('posModal').classList.remove('hidden');
+  }
+
+  function closePosModal() {
+    uiState.activePosCode = null;
+    document.getElementById('posModal').classList.add('hidden');
+  }
+
+  function setPosPrints(n) {
+    document.getElementById('pmPrints').value = Math.max(0, Math.min(20, n));
+    recalcPosModal();
+  }
+
+  function stepPosPrints(delta) {
+    const cur = Math.floor(Number(document.getElementById('pmPrints').value) || 0);
+    setPosPrints(cur + delta);
+  }
+
+  function addPosExtra(delta) {
+    const cur = Math.max(0, Math.round(Number(document.getElementById('pmExtraAmount').value) || 0));
+    document.getElementById('pmExtraAmount').value = cur + delta;
+    recalcPosModal();
+  }
+
+  function setPosExtra(val) {
+    document.getElementById('pmExtraAmount').value = Math.max(0, Math.round(Number(val) || 0));
+    recalcPosModal();
+  }
+
+  function getPosCurrentTotal() {
+    const prints = Math.max(0, Math.floor(Number(document.getElementById('pmPrints').value) || 0));
+    const extra = Math.max(0, Math.round(Number(document.getElementById('pmExtraAmount').value) || 0));
+    const photo = calcPhotoPrice(prints);
+    return { prints, extra, photo, total: photo + extra };
+  }
+
+  function setPosReceivedExact() {
+    const { total } = getPosCurrentTotal();
+    document.getElementById('pmReceived').value = total;
+    recalcPosModal();
+  }
+
+  function setPosReceived(val) {
+    document.getElementById('pmReceived').value = val;
+    recalcPosModal();
+  }
+
+  function recalcPosModal() {
+    const { prints, extra, photo, total } = getPosCurrentTotal();
+
+    [0, 1, 2, 3].forEach(n => {
+      const btn = document.getElementById('pm-pbtn-' + n);
+      btn.className = (prints === n)
+        ? 'py-2.5 rounded-xl border-2 border-red-700 bg-red-700 text-white text-xs md:text-sm font-black shadow transition'
+        : 'py-2.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs md:text-sm font-black transition';
+    });
+
+    document.getElementById('pmPrintsWarn').classList.toggle('hidden', prints <= 3);
+    document.getElementById('pmPhotoSubtotal').textContent = fmtMoney(photo);
+    document.getElementById('pmExtraSubtotal').textContent = fmtMoney(extra);
+    document.getElementById('pmTotalAmount').textContent = fmtMoney(total);
+    document.getElementById('pmBreakdown').textContent = `拍貼 ${prints} 張 ${fmtMoney(photo)} ＋ 加購 ${fmtMoney(extra)}`;
+    document.getElementById('pmExactBtn').textContent = `剛好 (${fmtMoney(total)})`;
+
+    const recvRaw = document.getElementById('pmReceived').value;
+    const changeBox = document.getElementById('pmChangeBox');
+    const submitBtn = document.getElementById('pmSubmitBtn');
+
+    if (recvRaw === '' || isNaN(Number(recvRaw))) {
+      changeBox.className = 'mt-3 rounded-xl p-3.5 text-center border-2 border-slate-200 bg-slate-50 text-slate-500 text-sm font-bold';
+      changeBox.textContent = '請輸入實收金額（或點上方快捷金額），系統將自動換算找零';
+      submitBtn.disabled = true;
+      return;
+    }
+
+    const recv = Math.round(Number(recvRaw));
+    const change = recv - total;
+
+    if (change < 0) {
+      changeBox.className = 'mt-3 rounded-xl p-3.5 text-center border-2 border-rose-300 bg-rose-50 text-rose-800';
+      changeBox.innerHTML = `<div class="text-xs font-bold">收款金額不足！</div><div class="text-2xl font-black font-mono mt-0.5">還差 ${fmtMoney(-change)}</div>`;
+      submitBtn.disabled = true;
+    } else if (change === 0) {
+      changeBox.className = 'mt-3 rounded-xl p-3.5 text-center border-2 border-emerald-400 bg-emerald-50 text-emerald-900';
+      changeBox.innerHTML = `<div class="text-xs font-bold">金額剛好</div><div class="text-2xl font-black font-mono mt-0.5">不需找零（$0）</div>`;
+      submitBtn.disabled = false;
+    } else {
+      changeBox.className = 'mt-3 rounded-xl p-3.5 text-center border-2 border-amber-400 bg-amber-100 text-amber-950';
+      changeBox.innerHTML = `<div class="text-xs font-bold">💵 應找給同學</div><div class="text-3xl font-black font-mono mt-0.5">${fmtMoney(change)}</div>`;
+      submitBtn.disabled = false;
+    }
+  }
+
+  async function submitPosCheckout(e) {
+    e.preventDefault();
+    const code = uiState.activePosCode;
+    if (!code) return;
+
+    const { prints, extra, total } = getPosCurrentTotal();
+    const extraNote = document.getElementById('pmExtraNote').value.trim();
+    const recvRaw = document.getElementById('pmReceived').value;
+    if (recvRaw === '' || isNaN(Number(recvRaw))) {
+      alert('請輸入實收金額！');
+      return;
+    }
+    const recv = Math.round(Number(recvRaw));
+    if (recv < total) {
+      alert(`實收金額不足（應收 ${fmtMoney(total)}）！`);
+      return;
+    }
+    if (total === 0 && !confirm('這筆應收總金額為 $0（免費／0 張且無加購），確定要直接結帳並強制報到嗎？')) {
+      return;
+    }
+
+    const btn = document.getElementById('pmSubmitBtn');
+    btn.disabled = true;
+    btn.textContent = '結帳並強制報到中...';
+
+    const r = await postAdmin({
+      action: 'posCheckout',
+      verify_code: code,
+      prints: prints,
+      extra_amount: extra,
+      extra_note: extraNote,
+      received_amount: recv
+    });
+
+    btn.textContent = '✅ 完成找零並強制報到完畢';
+    if (r.ok) {
+      const p = r.payment;
+      const b = (adminData.bookings || []).find(x => x.verify_code === code);
+      closePosModal();
+      await loadAdminData();
+
+      // 顯示顯眼的找零確認橫幅（防止關掉視窗忘記要找多少錢）
+      const banner = document.getElementById('changeBanner');
+      document.getElementById('changeBannerTitle').textContent = `✅ ${p.verify_code}${b ? `（${b.class_name} ${b.name}）` : ''} 結帳完成！`;
+      document.getElementById('changeBannerDetail').textContent =
+        `應收 ${fmtMoney(p.total_amount)}（${p.prints} 張 ${fmtMoney(p.photo_amount)}${p.extra_amount > 0 ? `＋加購 ${fmtMoney(p.extra_amount)}` : ''}）｜實收 ${fmtMoney(p.received_amount)}｜${p.was_already_checked_in ? '原已提早報到，已維持「已報到」' : '已自動強制標記「已報到」'}`;
+      document.getElementById('changeBannerAmount').textContent = fmtMoney(p.change_amount);
+      banner.classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      btn.disabled = false;
+      alert(r.msg || '結帳失敗，請稍後再試');
+    }
+  }
+
+  async function voidCurrentPosOrder() {
+    const code = uiState.activePosCode;
+    if (!code) return;
+    if (!confirm(`確定要作廢序號「${code}」的結帳紀錄嗎？\n（會清除金額，但預設保留「已報到」狀態，可重新結帳）`)) return;
+    const r = await postAdmin({ action: 'posVoidCheckout', verify_code: code, keep_checkin: true });
+    if (r.ok) {
+      closePosModal();
+      await loadAdminData();
+    } else {
+      alert(r.msg || '作廢失敗');
+    }
+  }
+
+  // ====== 現場純周邊／其他單筆收入彈窗 ======
+  function openExtraSaleModal() {
+    const days = getSortedDays();
+    const sel = document.getElementById('esDay');
+    const opts = days.length > 0 ? days : ['12/21（一）', '12/22（二）', '12/23（三）'];
+    sel.innerHTML = opts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+    if (uiState.posDay !== 'ALL' && opts.includes(uiState.posDay)) {
+      sel.value = uiState.posDay;
+    }
+    document.getElementById('esNote').value = '';
+    document.getElementById('esAmount').value = 50;
+    document.getElementById('esReceived').value = '';
+    recalcExtraSale();
+    document.getElementById('extraSaleModal').classList.remove('hidden');
+  }
+
+  function addEsAmount(delta) {
+    const cur = Math.max(0, Math.round(Number(document.getElementById('esAmount').value) || 0));
+    document.getElementById('esAmount').value = cur + delta;
+    recalcExtraSale();
+  }
+
+  function setEsAmount(val) {
+    document.getElementById('esAmount').value = val;
+    recalcExtraSale();
+  }
+
+  function setEsReceivedExact() {
+    document.getElementById('esReceived').value = Math.max(0, Math.round(Number(document.getElementById('esAmount').value) || 0));
+    recalcExtraSale();
+  }
+
+  function setEsReceived(val) {
+    document.getElementById('esReceived').value = val;
+    recalcExtraSale();
+  }
+
+  function recalcExtraSale() {
+    const amt = Math.max(0, Math.round(Number(document.getElementById('esAmount').value) || 0));
+    const recvRaw = document.getElementById('esReceived').value;
+    const box = document.getElementById('esChangeBox');
+    const btn = document.getElementById('esSubmitBtn');
+
+    if (amt <= 0) {
+      box.className = 'mt-2 rounded-xl p-2.5 text-center text-xs font-bold border-2 border-slate-200 bg-slate-50 text-slate-500';
+      box.textContent = '請輸入大於 0 元的應收金額';
+      btn.disabled = true;
+      return;
+    }
+    if (recvRaw === '' || isNaN(Number(recvRaw))) {
+      box.className = 'mt-2 rounded-xl p-2.5 text-center text-xs font-bold border-2 border-slate-200 bg-slate-50 text-slate-500';
+      box.textContent = '請輸入實收金額以計算找零';
+      btn.disabled = true;
+      return;
+    }
+    const chg = Math.round(Number(recvRaw)) - amt;
+    if (chg < 0) {
+      box.className = 'mt-2 rounded-xl p-2.5 text-center text-sm font-black border-2 border-rose-300 bg-rose-50 text-rose-800';
+      box.textContent = `還差 ${fmtMoney(-chg)}`;
+      btn.disabled = true;
+    } else {
+      box.className = 'mt-2 rounded-xl p-2.5 text-center text-sm font-black border-2 border-emerald-400 bg-emerald-50 text-emerald-900';
+      box.textContent = chg === 0 ? '剛好不需找零（$0）' : `💵 應找零 ${fmtMoney(chg)}`;
+      btn.disabled = false;
+    }
+  }
+
+  async function submitExtraSale(e) {
+    e.preventDefault();
+    const btn = document.getElementById('esSubmitBtn');
+    btn.disabled = true;
+    btn.textContent = '入帳中...';
+    const r = await postAdmin({
+      action: 'posAddExtraSale',
+      day_label: document.getElementById('esDay').value,
+      item_note: document.getElementById('esNote').value.trim(),
+      amount: Number(document.getElementById('esAmount').value),
+      received_amount: Number(document.getElementById('esReceived').value)
+    });
+    btn.textContent = '✅ 確認入帳並記錄';
+    if (r.ok) {
+      document.getElementById('extraSaleModal').classList.add('hidden');
+      await loadAdminData();
+      const s = r.sale;
+      document.getElementById('changeBannerTitle').textContent = `🛍️ 現場收入入帳：${s.item_note}`;
+      document.getElementById('changeBannerDetail').textContent = `${s.day_label}｜應收 ${fmtMoney(s.amount)}｜實收 ${fmtMoney(s.received_amount)}`;
+      document.getElementById('changeBannerAmount').textContent = fmtMoney(s.change_amount);
+      document.getElementById('changeBanner').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      btn.disabled = false;
+      alert(r.msg || '入帳失敗');
+    }
+  }
+
+  async function deleteExtraSale(saleId) {
+    if (!confirm('確定刪除此筆現場純周邊收入紀錄嗎？')) return;
+    const r = await postAdmin({ action: 'posDeleteExtraSale', sale_id: saleId });
+    if (r.ok) await loadAdminData();
+    else alert(r.msg || '刪除失敗');
+  }
+
+  // ====== 報到核銷分頁（保留原功能＋結帳連動提醒） ======
   function renderBookings() {
     const kw = (document.getElementById('searchCode').value || '').trim().toLowerCase();
     const day = document.getElementById('filterDay').value;
-    const list = adminData.bookings.filter(b => {
+    const list = (adminData.bookings || []).filter(b => {
       if (day && b.day_label !== day) return false;
       if (!kw) return true;
       return (
@@ -287,28 +1232,34 @@
 
     box.innerHTML = list.map(b => {
       const checked = b.checkin_status === '已報到';
+      const paid = b.pay_status === '已結帳';
       return `
         <div class="bg-white p-4 rounded-xl border ${checked ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200'} flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div class="flex items-center gap-4">
             <div class="px-3.5 py-2 rounded-xl font-mono text-xl font-black tracking-wider ${
               checked ? 'bg-emerald-600 text-white' : 'bg-red-100 text-red-800'
-            }">${b.verify_code}</div>
+            }">${esc(b.verify_code)}</div>
             <div>
-              <div class="font-extrabold text-slate-900">
-                ${b.class_name} ${b.seat_no} 號 ${b.name}
-                <span class="ml-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs">${b.people} 人</span>
+              <div class="font-extrabold text-slate-900 flex flex-wrap items-center gap-1.5">
+                <span>${esc(b.class_name)} ${esc(b.seat_no)} 號 ${esc(b.name)}</span>
+                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs">${b.people} 人</span>
+                ${paid ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">已結帳 ${fmtMoney(b.total_amount)}</span>` : ''}
               </div>
-              <div class="text-xs text-slate-600 mt-0.5">📅 ${b.day_label} ${b.time_range}｜✉️ ${b.email}</div>
+              <div class="text-xs text-slate-600 mt-0.5">📅 ${esc(b.day_label)} ${esc(b.time_range)}｜✉️ ${esc(b.email)}</div>
             </div>
           </div>
-          <div class="flex items-center gap-2">
-            <button onclick="toggleCheckin('${b.verify_code}')"
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="openPosModal('${esc(b.verify_code)}')"
+              class="px-3 py-2 rounded-xl text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900">
+              ${paid ? '✏️ 查看結帳' : '💰 去結帳'}
+            </button>
+            <button onclick="toggleCheckin('${esc(b.verify_code)}')"
               class="px-4 py-2 rounded-xl text-xs font-bold ${
                 checked ? 'bg-emerald-600 text-white' : 'bg-slate-900 hover:bg-emerald-600 text-white'
               }">
               ${checked ? '✅ 已報到（點此取消）' : '點此確認報到'}
             </button>
-            <button onclick="deleteBooking('${b.verify_code}', '${b.name}')"
+            <button onclick="deleteBooking('${esc(b.verify_code)}')"
               class="px-3 py-2 rounded-xl text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700">
               刪除
             </button>
@@ -317,23 +1268,424 @@
     }).join('');
   }
 
+  // ====== 營收報表分頁 ======
+  function setReportDay(d) {
+    uiState.reportDay = d;
+    renderReport();
+  }
+
+  function computeReportData(scopeDay) {
+    const allDays = getSortedDays();
+    const allBookings = adminData.bookings || [];
+    const allExtras = adminData.extraSales || [];
+    const targetDays = scopeDay === 'ALL' ? allDays : [scopeDay];
+
+    const scopeBookings = allBookings.filter(b => scopeDay === 'ALL' || b.day_label === scopeDay);
+    const scopeExtras = allExtras.filter(e => scopeDay === 'ALL' || e.day_label === scopeDay);
+    const paidBookings = scopeBookings.filter(b => b.pay_status === '已結帳');
+    const unpaidBookings = scopeBookings.filter(b => b.pay_status !== '已結帳');
+
+    const totalPrints = paidBookings.reduce((a, b) => a + b.prints, 0);
+    const photoRev = paidBookings.reduce((a, b) => a + b.photo_amount, 0);
+    const bookingExtraRev = paidBookings.reduce((a, b) => a + b.extra_amount, 0);
+    const walkinRev = scopeExtras.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+    const totalExtraRev = bookingExtraRev + walkinRev;
+    const totalRev = photoRev + totalExtraRev;
+
+    const totalReceived = paidBookings.reduce((a, b) => a + b.received_amount, 0) + scopeExtras.reduce((a, e) => a + (Number(e.received_amount) || 0), 0);
+    const totalChange = paidBookings.reduce((a, b) => a + b.change_amount, 0) + scopeExtras.reduce((a, e) => a + (Number(e.change_amount) || 0), 0);
+
+    const checkedCount = scopeBookings.filter(b => b.checkin_status === '已報到').length;
+    const bookedPeople = scopeBookings.reduce((a, b) => a + b.people, 0);
+    const paidPeople = paidBookings.reduce((a, b) => a + b.people, 0);
+
+    // 方案張數分布
+    const pkg = {
+      0: { label: '0 張（僅加購周邊／免費）', count: 0, rev: 0 },
+      1: { label: '1 張（$120）', count: 0, rev: 0 },
+      2: { label: '2 張（$200 超值雙張）', count: 0, rev: 0 },
+      3: { label: '3 張（$300 印滿上限）', count: 0, rev: 0 },
+      4: { label: '4 張以上（特殊專案）', count: 0, rev: 0 }
+    };
+    paidBookings.forEach(b => {
+      const k = b.prints >= 4 ? 4 : Math.max(0, b.prints);
+      pkg[k].count += 1;
+      pkg[k].rev += b.photo_amount;
+    });
+
+    // 各日匯總（永遠計算所有天，方便檢視三天對比）
+    const dailyRows = allDays.map(d => {
+      const db = allBookings.filter(b => b.day_label === d);
+      const de = allExtras.filter(e => e.day_label === d);
+      const dp = db.filter(b => b.pay_status === '已結帳');
+      const dChecked = db.filter(b => b.checkin_status === '已報到').length;
+      const dPrints = dp.reduce((a, b) => a + b.prints, 0);
+      const dPhoto = dp.reduce((a, b) => a + b.photo_amount, 0);
+      const dExtra = dp.reduce((a, b) => a + b.extra_amount, 0) + de.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+      const dTotal = dPhoto + dExtra;
+      return {
+        day: d,
+        booked: db.length,
+        checked: dChecked,
+        paid: dp.length,
+        prints: dPrints,
+        c1: dp.filter(b => b.prints === 1).length,
+        c2: dp.filter(b => b.prints === 2).length,
+        c3: dp.filter(b => b.prints === 3).length,
+        photoRev: dPhoto,
+        extraRev: dExtra,
+        totalRev: dTotal,
+        avgPerGroup: dp.length > 0 ? Math.round((dPhoto + dp.reduce((a, b) => a + b.extra_amount, 0)) / dp.length) : 0
+      };
+    });
+
+    // 各時段匯總
+    const slotRows = getSortedSlots()
+      .filter(s => scopeDay === 'ALL' || s.day_label === scopeDay)
+      .map(s => {
+        const sb = allBookings.filter(b => b.slot_id === s.slot_id);
+        const sp = sb.filter(b => b.pay_status === '已結帳');
+        const prints = sp.reduce((a, b) => a + b.prints, 0);
+        const pRev = sp.reduce((a, b) => a + b.photo_amount, 0);
+        const eRev = sp.reduce((a, b) => a + b.extra_amount, 0);
+        return {
+          day: s.day_label,
+          time: s.time_range,
+          booked: sb.length,
+          max: s.max_groups,
+          paid: sp.length,
+          prints: prints,
+          photoRev: pRev,
+          extraRev: eRev,
+          totalRev: pRev + eRev
+        };
+      });
+
+    // 所有加購／周邊明細
+    const extraDetails = [];
+    paidBookings.filter(b => b.extra_amount > 0).forEach(b => {
+      extraDetails.push({
+        day: b.day_label,
+        source: `${b.verify_code} ${b.class_name}${b.name}`,
+        note: b.extra_note || '（未填寫品項備註）',
+        amount: b.extra_amount,
+        time: b.paid_at
+      });
+    });
+    scopeExtras.forEach(e => {
+      extraDetails.push({
+        day: e.day_label,
+        source: '現場純周邊',
+        note: e.item_note,
+        amount: Number(e.amount) || 0,
+        time: e.created_at
+      });
+    });
+    extraDetails.sort((a, b) => parseDayKey(a.day) - parseDayKey(b.day) || String(a.time).localeCompare(String(b.time)));
+
+    return {
+      scopeDay, allDays, targetDays,
+      scopeBookings, scopeExtras, paidBookings, unpaidBookings,
+      totalPrints, photoRev, bookingExtraRev, walkinRev, totalExtraRev, totalRev,
+      totalReceived, totalChange, checkedCount, bookedPeople, paidPeople,
+      pkg, dailyRows, slotRows, extraDetails
+    };
+  }
+
+  function renderReport() {
+    const days = getSortedDays();
+    const btns = document.getElementById('reportDayButtons');
+    const options = [{ key: 'ALL', label: '全部三天總計' }, ...days.map(d => ({ key: d, label: d }))];
+    btns.innerHTML = options.map(o => {
+      const active = uiState.reportDay === o.key;
+      return `<button type="button" onclick="setReportDay(${esc(JSON.stringify(o.key))})"
+        class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+          active ? 'bg-red-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+        }">${esc(o.label)}</button>`;
+    }).join('');
+
+    const r = computeReportData(uiState.reportDay);
+    const checkoutRate = r.scopeBookings.length > 0 ? ((r.paidBookings.length / r.scopeBookings.length) * 100).toFixed(1) : '0.0';
+    const avgOrder = r.paidBookings.length > 0 ? Math.round((r.photoRev + r.bookingExtraRev) / r.paidBookings.length) : 0;
+
+    // KPI
+    document.getElementById('reportKpiGrid').innerHTML = `
+      <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-sm">
+        <div class="text-xs text-amber-300 font-bold">總營收（${r.scopeDay === 'ALL' ? '全部期間' : esc(r.scopeDay)}）</div>
+        <div class="text-3xl font-black font-mono mt-1">${fmtMoney(r.totalRev)}</div>
+        <div class="text-[11px] text-slate-300 mt-1">預約組均價 ${fmtMoney(avgOrder)}／組</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="text-xs text-slate-500 font-bold">拍貼機營收</div>
+        <div class="text-2xl font-black text-red-700 font-mono mt-1">${fmtMoney(r.photoRev)}</div>
+        <div class="text-[11px] text-slate-500 mt-1">總印出 <strong>${r.totalPrints}</strong> 張底片</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="text-xs text-slate-500 font-bold">周邊／其他總營收</div>
+        <div class="text-2xl font-black text-amber-700 font-mono mt-1">${fmtMoney(r.totalExtraRev)}</div>
+        <div class="text-[11px] text-slate-500 mt-1">預約加購 ${fmtMoney(r.bookingExtraRev)} ＋ 現場單筆 ${fmtMoney(r.walkinRev)}</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="text-xs text-slate-500 font-bold">結帳進度</div>
+        <div class="text-2xl font-black text-emerald-700 mt-1">${r.paidBookings.length} / ${r.scopeBookings.length} 組</div>
+        <div class="text-[11px] text-slate-500 mt-1">結帳率 ${checkoutRate}%｜未結帳 ${r.unpaidBookings.length} 組</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="text-xs text-slate-500 font-bold">報到與參與人數</div>
+        <div class="text-2xl font-black text-slate-900 mt-1">${r.checkedCount} 組報到</div>
+        <div class="text-[11px] text-slate-500 mt-1">結帳人數 ${r.paidPeople} 人 ／ 預約總數 ${r.bookedPeople} 人</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-emerald-200 bg-emerald-50/40 shadow-sm">
+        <div class="text-xs text-emerald-900 font-bold">現金箱淨收入驗證</div>
+        <div class="text-2xl font-black text-emerald-800 font-mono mt-1">${fmtMoney(r.totalReceived - r.totalChange)}</div>
+        <div class="text-[11px] text-emerald-700 mt-1">實收 ${fmtMoney(r.totalReceived)} － 找零 ${fmtMoney(r.totalChange)}</div>
+      </div>
+    `;
+
+    // 各日總結表
+    const sumAll = r.dailyRows.reduce((a, x) => ({
+      booked: a.booked + x.booked,
+      checked: a.checked + x.checked,
+      paid: a.paid + x.paid,
+      prints: a.prints + x.prints,
+      c1: a.c1 + x.c1,
+      c2: a.c2 + x.c2,
+      c3: a.c3 + x.c3,
+      photoRev: a.photoRev + x.photoRev,
+      extraRev: a.extraRev + x.extraRev,
+      totalRev: a.totalRev + x.totalRev
+    }), { booked: 0, checked: 0, paid: 0, prints: 0, c1: 0, c2: 0, c3: 0, photoRev: 0, extraRev: 0, totalRev: 0 });
+    const allAvg = sumAll.paid > 0 ? Math.round((sumAll.photoRev + (adminData.bookings || []).filter(b => b.pay_status === '已結帳').reduce((a, b) => a + b.extra_amount, 0)) / sumAll.paid) : 0;
+
+    document.getElementById('reportDailyTable').innerHTML = r.dailyRows.map(row => `
+      <tr class="${uiState.reportDay === row.day ? 'bg-amber-50' : ''}">
+        <td class="px-4 py-3 font-bold text-slate-900">${esc(row.day)}</td>
+        <td class="px-3 py-3 text-right">${row.booked}</td>
+        <td class="px-3 py-3 text-right">${row.checked}</td>
+        <td class="px-3 py-3 text-right font-bold text-emerald-700">${row.paid}</td>
+        <td class="px-3 py-3 text-right font-mono font-bold">${row.prints}</td>
+        <td class="px-3 py-3 text-center text-xs text-slate-600">${row.c1} / ${row.c2} / ${row.c3}</td>
+        <td class="px-3 py-3 text-right font-mono">${fmtMoney(row.photoRev)}</td>
+        <td class="px-3 py-3 text-right font-mono text-amber-800">${fmtMoney(row.extraRev)}</td>
+        <td class="px-4 py-3 text-right font-mono font-black text-slate-900">${fmtMoney(row.totalRev)}</td>
+        <td class="px-3 py-3 text-right font-mono text-xs text-slate-500">${fmtMoney(row.avgPerGroup)}</td>
+      </tr>
+    `).join('') + `
+      <tr class="bg-slate-900 text-white font-black">
+        <td class="px-4 py-3">全期間總計</td>
+        <td class="px-3 py-3 text-right">${sumAll.booked}</td>
+        <td class="px-3 py-3 text-right">${sumAll.checked}</td>
+        <td class="px-3 py-3 text-right text-emerald-300">${sumAll.paid}</td>
+        <td class="px-3 py-3 text-right font-mono">${sumAll.prints}</td>
+        <td class="px-3 py-3 text-center text-xs">${sumAll.c1} / ${sumAll.c2} / ${sumAll.c3}</td>
+        <td class="px-3 py-3 text-right font-mono">${fmtMoney(sumAll.photoRev)}</td>
+        <td class="px-3 py-3 text-right font-mono text-amber-300">${fmtMoney(sumAll.extraRev)}</td>
+        <td class="px-4 py-3 text-right font-mono text-amber-300">${fmtMoney(sumAll.totalRev)}</td>
+        <td class="px-3 py-3 text-right font-mono text-xs">${fmtMoney(allAvg)}</td>
+      </tr>`;
+
+    // 方案分布長條圖
+    const paidTotalCount = r.paidBookings.length;
+    document.getElementById('reportPackageBars').innerHTML = [1, 2, 3, 0, 4].map(k => {
+      const p = r.pkg[k];
+      const pct = paidTotalCount > 0 ? Math.round((p.count / paidTotalCount) * 100) : 0;
+      const barColor = k === 2 ? 'bg-amber-500' : k === 3 ? 'bg-red-600' : k === 1 ? 'bg-slate-700' : 'bg-slate-400';
+      return `
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="font-bold text-slate-800">${esc(p.label)}</span>
+            <span class="font-mono text-slate-600"><strong>${p.count}</strong> 組（${pct}%）｜${fmtMoney(p.rev)}</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div class="h-full ${barColor} rounded-full transition-all" style="width:${pct}%"></div>
+          </div>
+        </div>`;
+    }).join('');
+
+    // 現金核對框
+    const cashMatch = (r.totalReceived - r.totalChange) === r.totalRev;
+    document.getElementById('reportCashBox').innerHTML = `
+      <div class="flex justify-between py-1.5 border-b border-slate-100"><span>拍貼機收入</span><span class="font-mono font-bold">${fmtMoney(r.photoRev)}</span></div>
+      <div class="flex justify-between py-1.5 border-b border-slate-100"><span>預約組加購周邊</span><span class="font-mono font-bold">${fmtMoney(r.bookingExtraRev)}</span></div>
+      <div class="flex justify-between py-1.5 border-b border-slate-100"><span>現場純周邊單筆</span><span class="font-mono font-bold">${fmtMoney(r.walkinRev)}</span></div>
+      <div class="flex justify-between py-1.5 border-b border-slate-200 font-black text-slate-900"><span>應有總營收</span><span class="font-mono">${fmtMoney(r.totalRev)}</span></div>
+      <div class="flex justify-between py-1.5 text-slate-600"><span>＋ 累計實收現金</span><span class="font-mono">${fmtMoney(r.totalReceived)}</span></div>
+      <div class="flex justify-between py-1.5 text-slate-600"><span>－ 累計已找零</span><span class="font-mono">${fmtMoney(r.totalChange)}</span></div>
+      <div class="mt-2 p-3 rounded-xl font-black text-center ${cashMatch ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}">
+        ${cashMatch ? `✅ 帳目吻合！收銀箱應增加 ${fmtMoney(r.totalRev)}（不含原備用零錢）` : '⚠️ 現金差額異常，請檢查試算表欄位'}
+      </div>
+    `;
+
+    // 時段明細表
+    document.getElementById('reportSlotTable').innerHTML = r.slotRows.map(s => `
+      <tr>
+        <td class="px-4 py-2.5 text-xs text-slate-600">${esc(s.day)}</td>
+        <td class="px-3 py-2.5 font-bold">${esc(s.time)}</td>
+        <td class="px-3 py-2.5 text-right">${s.booked} / ${s.max}</td>
+        <td class="px-3 py-2.5 text-right ${s.paid === s.booked && s.booked > 0 ? 'text-emerald-700 font-bold' : ''}">${s.paid}</td>
+        <td class="px-3 py-2.5 text-right font-mono">${s.prints}</td>
+        <td class="px-3 py-2.5 text-right font-mono">${fmtMoney(s.photoRev)}</td>
+        <td class="px-3 py-2.5 text-right font-mono text-amber-800">${fmtMoney(s.extraRev)}</td>
+        <td class="px-4 py-2.5 text-right font-mono font-black">${fmtMoney(s.totalRev)}</td>
+      </tr>
+    `).join('');
+
+    // 周邊加購明細
+    const exListEl = document.getElementById('reportExtraList');
+    if (r.extraDetails.length === 0) {
+      exListEl.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">目前沒有任何加購或周邊收入</div>';
+    } else {
+      exListEl.innerHTML = r.extraDetails.map(x => `
+        <div class="px-4 py-2.5 flex items-center justify-between gap-2 text-xs md:text-sm">
+          <div class="min-w-0">
+            <div class="font-bold text-slate-900 truncate">${esc(x.note)}</div>
+            <div class="text-[11px] text-slate-500">${esc(x.day)}｜${esc(x.source)}</div>
+          </div>
+          <span class="font-mono font-black text-amber-800 shrink-0">${fmtMoney(x.amount)}</span>
+        </div>`).join('');
+    }
+
+    // 尚未結帳名單
+    const upEl = document.getElementById('reportUnpaidList');
+    if (r.unpaidBookings.length === 0) {
+      upEl.innerHTML = '<div class="p-6 text-center text-xs text-emerald-700 font-bold">🎉 所有預約組皆已結帳完畢！</div>';
+    } else {
+      const sortedUp = [...r.unpaidBookings].sort((a, b) => parseDayKey(a.day_label) - parseDayKey(b.day_label) || parseTimeMins(a.time_range) - parseTimeMins(b.time_range));
+      upEl.innerHTML = sortedUp.map(b => `
+        <div class="px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
+          <div>
+            <span class="font-mono font-black text-red-700 mr-1">${esc(b.verify_code)}</span>
+            <span class="font-bold text-slate-900">${esc(b.class_name)} ${esc(b.seat_no)}號 ${esc(b.name)}</span>
+            <span class="text-slate-500 ml-1">${esc(b.day_label)} ${esc(b.time_range)}</span>
+          </div>
+          <button type="button" onclick="openPosModal('${esc(b.verify_code)}')" class="px-2.5 py-1 rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold shrink-0">去結帳</button>
+        </div>`).join('');
+    }
+  }
+
+  function buildTextReport() {
+    const r = computeReportData(uiState.reportDay);
+    const scopeText = r.scopeDay === 'ALL' ? '全部三日總結' : r.scopeDay;
+    const nowStr = new Date().toLocaleString('zh-TW', { hour12: false });
+    const lines = [
+      `【斗六家商學生會 聖誕拍貼機營收結算報表】`,
+      `統計範圍：${scopeText}`,
+      `產出時間：${nowStr}`,
+      `━━━━━━━━━━━━━━`,
+      `💰 總營收：${fmtMoney(r.totalRev)}`,
+      `  ├ 拍貼機收入：${fmtMoney(r.photoRev)}（共印出 ${r.totalPrints} 張）`,
+      `  ├ 預約組加購：${fmtMoney(r.bookingExtraRev)}`,
+      `  └ 現場純周邊：${fmtMoney(r.walkinRev)}`,
+      ``,
+      `📊 預約與報到統計`,
+      `  ├ 預約組數：${r.scopeBookings.length} 組（總計 ${r.bookedPeople} 人）`,
+      `  ├ 現場已報到：${r.checkedCount} 組`,
+      `  ├ 已結帳：${r.paidBookings.length} 組（未結帳 ${r.unpaidBookings.length} 組）`,
+      `  └ 方案分布：1張 ${r.pkg[1].count}組｜2張 ${r.pkg[2].count}組｜3張 ${r.pkg[3].count}組${r.pkg[0].count ? `｜0張 ${r.pkg[0].count}組` : ''}${r.pkg[4].count ? `｜4張+ ${r.pkg[4].count}組` : ''}`,
+      ``,
+      `💵 收銀箱現金核對`,
+      `  ├ 累計實收：${fmtMoney(r.totalReceived)}`,
+      `  ├ 累計找零：${fmtMoney(r.totalChange)}`,
+      `  └ 應增現金淨額：${fmtMoney(r.totalReceived - r.totalChange)}（不含備用金）`
+    ];
+
+    if (r.scopeDay === 'ALL') {
+      lines.push('', '📅 各日營收明細');
+      r.dailyRows.forEach(d => {
+        lines.push(`  • ${d.day}：${fmtMoney(d.totalRev)}（${d.paid}/${d.booked}組結帳、${d.prints}張、加購/周邊 ${fmtMoney(d.extraRev)}）`);
+      });
+    }
+    return lines.join('\n');
+  }
+
+  async function copyTextReport() {
+    const txt = buildTextReport();
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(txt);
+        alert('已複製文字結算報表，可以直接貼到 LINE 群組！');
+        return;
+      }
+    } catch (e) {}
+    document.getElementById('copyReportTextarea').value = txt;
+    document.getElementById('copyReportModal').classList.remove('hidden');
+  }
+
+  function selectCopyTextarea() {
+    const ta = document.getElementById('copyReportTextarea');
+    ta.select();
+    try { document.execCommand('copy'); alert('已複製！'); } catch (e) {}
+  }
+
+  function csvCell(val) {
+    const s = String(val == null ? '' : val).replace(/"/g, '""');
+    return `"${s}"`;
+  }
+
+  function exportReportCsv() {
+    const r = computeReportData(uiState.reportDay);
+    const lines = [];
+    lines.push(['斗六家商學生會 聖誕拍貼機營收明細報表', r.scopeDay === 'ALL' ? '全部三日' : r.scopeDay].map(csvCell).join(','));
+    lines.push(['總營收', r.totalRev, '拍貼機營收', r.photoRev, '加購+其他營收', r.totalExtraRev, '總印出張數', r.totalPrints].map(csvCell).join(','));
+    lines.push(['累計實收現金', r.totalReceived, '累計找零', r.totalChange, '現金淨額', r.totalReceived - r.totalChange].map(csvCell).join(','));
+    lines.push('');
+
+    lines.push(['【各日營收匯總】'].map(csvCell).join(','));
+    lines.push(['日期', '預約組數', '已報到組數', '已結帳組數', '印出張數', '1張組數', '2張組數', '3張組數', '拍貼營收', '加購與其他營收', '當日總營收'].map(csvCell).join(','));
+    r.dailyRows.forEach(d => {
+      lines.push([d.day, d.booked, d.checked, d.paid, d.prints, d.c1, d.c2, d.c3, d.photoRev, d.extraRev, d.totalRev].map(csvCell).join(','));
+    });
+    lines.push('');
+
+    lines.push(['【預約組結帳明細】'].map(csvCell).join(','));
+    lines.push(['序號', '日期', '時段', '班級', '座號', '姓名', '人數', '報到狀態', '結帳狀態', '印出張數', '拍貼金額', '加購金額', '加購備註', '應收總額', '實收金額', '找零金額', '結帳時間', '學校帳號'].map(csvCell).join(','));
+    const sortedB = [...r.scopeBookings].sort((a, b) => parseDayKey(a.day_label) - parseDayKey(b.day_label) || parseTimeMins(a.time_range) - parseTimeMins(b.time_range));
+    sortedB.forEach(b => {
+      lines.push([
+        b.verify_code, b.day_label, b.time_range, b.class_name, b.seat_no, b.name, b.people,
+        b.checkin_status, b.pay_status, b.prints, b.photo_amount, b.extra_amount, b.extra_note,
+        b.total_amount, b.received_amount, b.change_amount, b.paid_at, b.email
+      ].map(csvCell).join(','));
+    });
+    lines.push('');
+
+    lines.push(['【現場純周邊／其他收入明細】'].map(csvCell).join(','));
+    lines.push(['單號', '日期', '項目說明', '金額', '實收金額', '找零金額', '記錄時間'].map(csvCell).join(','));
+    r.scopeExtras.forEach(e => {
+      lines.push([e.sale_id, e.day_label, e.item_note, e.amount, e.received_amount, e.change_amount, e.created_at].map(csvCell).join(','));
+    });
+
+    const csvContent = '\uFEFF' + lines.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const tag = r.scopeDay === 'ALL' ? '三日總結' : r.scopeDay.replace(/[\/（）]/g, '');
+    a.download = `聖誕拍貼機營收報表_${tag}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  // ====== 場次管理 ======
   function renderSlotsAdmin() {
     const box = document.getElementById('slotAdminList');
-    box.innerHTML = adminData.slots.map(s => {
+    box.innerHTML = getSortedSlots().map(s => {
       const isOpen = s.status === '開放';
       return `
         <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <span class="font-bold text-slate-900">${s.day_label} ${s.time_range}</span>
+            <span class="font-bold text-slate-900">${esc(s.day_label)} ${esc(s.time_range)}</span>
             <span class="ml-2 text-xs px-2 py-0.5 rounded-full font-bold ${
               isOpen ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
-            }">${s.status}</span>
+            }">${esc(s.status)}</span>
             <div class="text-xs text-slate-500 mt-1">目前已約 <strong>${s.booked}</strong> / 上限 <strong>${s.max_groups}</strong> 組</div>
           </div>
           <div class="flex items-center gap-2">
-            <button onclick="changeMax('${s.slot_id}', ${s.max_groups + 1})" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">+1 組</button>
-            <button onclick="changeMax('${s.slot_id}', ${Math.max(1, s.max_groups - 1)})" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">-1 組</button>
-            <button onclick="toggleSlotStatus('${s.slot_id}', '${isOpen ? '關閉' : '開放'}')"
+            <button onclick="changeMax('${esc(s.slot_id)}', ${s.max_groups + 1})" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">+1 組</button>
+            <button onclick="changeMax('${esc(s.slot_id)}', ${Math.max(1, s.max_groups - 1)})" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold">-1 組</button>
+            <button onclick="toggleSlotStatus('${esc(s.slot_id)}', '${isOpen ? '關閉' : '開放'}')"
               class="px-3 py-1.5 rounded-lg text-xs font-bold ${isOpen ? 'bg-amber-100 text-amber-800' : 'bg-emerald-600 text-white'}">
               ${isOpen ? '暫時關閉' : '重新開放'}
             </button>
@@ -343,22 +1695,32 @@
   }
 
   async function postAdmin(payload) {
-    payload.password = adminPwd;
-    const res = await fetch(API_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload)
-    });
-    return await res.json();
+    try {
+      payload.password = adminPwd;
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    } catch (err) {
+      return { ok: false, msg: '連線失敗：' + err.message };
+    }
   }
 
   async function toggleCheckin(code) {
+    const b = (adminData.bookings || []).find(x => x.verify_code === code);
+    if (b && b.checkin_status === '已報到' && b.pay_status === '已結帳') {
+      if (!confirm(`⚠️ 序號「${code}」已完成 POS 結帳！\n確定要將報到狀態改回「未報到」嗎？`)) return;
+    }
     const r = await postAdmin({ action: 'toggleCheckin', verify_code: code });
     if (r.ok) await loadAdminData();
     else alert(r.msg);
   }
 
-  async function deleteBooking(code, name) {
+  async function deleteBooking(code) {
+    const b = (adminData.bookings || []).find(x => x.verify_code === code);
+    const name = b ? b.name : code;
     if (!confirm(`確定刪除 ${name}（序號 ${code}）的預約並釋出名額嗎？`)) return;
     const r = await postAdmin({ action: 'deleteBooking', verify_code: code });
     if (r.ok) await loadAdminData();
@@ -383,11 +1745,13 @@
   async function changeMax(slotId, newMax) {
     const r = await postAdmin({ action: 'updateSlot', slot_id: slotId, max_groups: newMax });
     if (r.ok) await loadAdminData();
+    else alert(r.msg);
   }
 
   async function toggleSlotStatus(slotId, nextStatus) {
     const r = await postAdmin({ action: 'updateSlot', slot_id: slotId, status: nextStatus });
     if (r.ok) await loadAdminData();
+    else alert(r.msg);
   }
 
   async function saveSettings(e) {
@@ -410,13 +1774,16 @@
   }
 
   function switchTab(tab) {
-    ['checkin', 'slots', 'settings'].forEach(t => {
+    uiState.tab = tab;
+    ['pos', 'checkin', 'report', 'slots', 'settings'].forEach(t => {
       document.getElementById('panel-' + t).classList.toggle('hidden', t !== tab);
       const btn = document.getElementById('tab-' + t);
       btn.className = t === tab
-        ? 'px-4 py-2.5 text-xs md:text-sm font-bold border-b-2 border-amber-400 text-amber-300'
-        : 'px-4 py-2.5 text-xs md:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white';
+        ? 'px-3.5 py-2.5 text-xs md:text-sm font-bold border-b-2 border-amber-400 text-amber-300 whitespace-nowrap shrink-0'
+        : 'px-3.5 py-2.5 text-xs md:text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap shrink-0';
     });
+    if (tab === 'report') renderReport();
+    if (tab === 'pos') renderPos();
   }
 </script>
 </body>
