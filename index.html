@@ -8,6 +8,20 @@
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
     .snow-bg { background: radial-gradient(circle at top, #7f1d1d 0%, #450a0a 100%); }
+  @keyframes marquee-scroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .marquee-track {
+      display: flex;
+      width: max-content;
+      animation: marquee-scroll var(--marquee-duration, 18s) linear infinite;
+      will-change: transform;
+    }
+    .marquee-wrap:hover .marquee-track,
+    .marquee-wrap:active .marquee-track {
+      animation-play-state: paused;
+    }
   </style>
 </head>
 <body class="bg-stone-50 text-stone-800 min-h-screen pb-16">
@@ -50,7 +64,18 @@
   </div>
 </header>
 
-<!-- 主視覺與價格 -->
+<!-- 動態公告跑馬燈（由後台系統設定控制，未開啟時自動隱藏） -->
+<div id="marqueeBar" class="hidden relative z-10 bg-amber-400 text-red-950 border-b border-amber-500 overflow-hidden select-none">
+  <div class="flex items-center">
+    <div class="bg-red-800 text-amber-200 text-xs font-black px-3 py-2 shrink-0 flex items-center gap-1 z-10 shadow-sm">
+      <span>📢</span><span class="hidden sm:inline">最新公告</span>
+    </div>
+    <div class="marquee-wrap flex-1 overflow-hidden py-2">
+      <div id="marqueeTrack" class="marquee-track text-xs md:text-sm font-extrabold tracking-wide"></div>
+    </div>
+  </div>
+</div>
+  <!-- 主視覺與價格 -->
 <section class="snow-bg text-white py-8 px-4 text-center">
   <div class="max-w-3xl mx-auto">
     <h1 class="text-2xl md:text-4xl font-extrabold tracking-tight">聖誕節限定拍貼機</h1>
@@ -674,6 +699,7 @@
 
       document.getElementById('loadingSlots').classList.add('hidden');
       startCountdownLoop();
+      renderMarquee(data.marquee);
 if (window.sendPresencePing) window.sendPresencePing();
       if (keepView && state.selectedDay && state.isOpen) {
         renderSlotsForDay(state.selectedDay);
@@ -912,6 +938,41 @@ if (window.sendPresencePing) window.sendPresencePing();
     }
   }
 
+  function renderMarquee(marquee) {
+  const bar = document.getElementById('marqueeBar');
+  const track = document.getElementById('marqueeTrack');
+  if (!bar || !track) return;
+  if (!marquee || !marquee.enabled || !String(marquee.text || '').trim()) {
+    bar.classList.add('hidden');
+    track.innerHTML = '';
+    return;
+  }
+  const text = String(marquee.text).trim();
+  const speed = marquee.speed || 'normal';
+  const pxPerSec = speed === 'slow' ? 50 : speed === 'fast' ? 115 : 75;
+
+  track.innerHTML = '';
+  const repeatPerHalf = Math.max(2, Math.ceil(1100 / Math.max(160, text.length * 16)));
+  for (let h = 0; h < 2; h++) {
+    const half = document.createElement('div');
+    half.className = 'flex items-center shrink-0';
+    if (h === 1) half.setAttribute('aria-hidden', 'true');
+    for (let r = 0; r < repeatPerHalf; r++) {
+      const item = document.createElement('span');
+      item.className = 'px-8 whitespace-nowrap';
+      item.textContent = text;
+      half.appendChild(item);
+    }
+    track.appendChild(half);
+  }
+
+  bar.classList.remove('hidden');
+  requestAnimationFrame(() => {
+    const halfWidth = track.scrollWidth / 2;
+    const durationSec = Math.max(10, Math.round(halfWidth / pxPerSec));
+    track.style.setProperty('--marquee-duration', durationSec + 's');
+  });
+}
   function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
   function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
   function showAlert(title, msg, icon = '📢', onOk = null) {
